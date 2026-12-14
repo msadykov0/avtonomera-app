@@ -14,6 +14,7 @@
   aside{background:var(--panel);border-right:1px solid var(--line);padding:26px 24px 40px;overflow:auto;max-height:100vh}
   main{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:28px;gap:16px;overflow:auto;max-height:100vh}
   .brand{display:block;width:100%;margin-bottom:22px}
+  .in-app aside .brand{display:none}
   h3{font-size:12px;letter-spacing:.16em;color:var(--muted);font-weight:600;margin:22px 0 10px;text-transform:uppercase}
   /* plate-like input */
   .plate-in{display:grid;grid-template-columns:78px 1fr;background:#fff;border:3px solid var(--ink);outline:2px solid #fff;outline-offset:-8px;border-radius:12px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.35)}
@@ -737,6 +738,7 @@ function applyHash() {
   render();
 }
 const IN_APP = new URLSearchParams(location.hash.slice(1)).get('app') === '1';
+if (IN_APP) document.documentElement.classList.add('in-app');
 applyHash(); window.addEventListener('hashchange', applyHash);
 $('brandLogo').innerHTML = LOGO;
 render();

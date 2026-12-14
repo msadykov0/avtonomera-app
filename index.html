@@ -10,137 +10,175 @@
    IDEA: склад как стенд с настоящими табличками; деньги как кассовая книга.
    PICTURE: каждая позиция — сама госномер-табличка или SIM-карта.
    COLOUR/TYPE: графит, белые таблички, красный KG, жёлтый акцент; Bahnschrift (как на номерах).
-   LAYOUT: шапка + вкладки (на телефоне — снизу), сетка карточек, диалоги поверх. */
-:root{--bg:#111418;--panel:#1A1E24;--panel2:#20252D;--line:#2C323B;--text:#E9EAEC;--muted:#8D949E;--ink:#1F2329;--red:#E4202E;--sun:#FFC72C;--green:#2FBF71;--paper:#F3F1EC}
+   LAYOUT: одна колонка контента шириной до 92rem, шапка выровнена по ней; размер шрифта растёт с экраном. */
+:root{--bg:#111418;--panel:#1A1E24;--panel2:#20252D;--line:#2C323B;--text:#E9EAEC;--muted:#959CA6;--ink:#1F2329;--red:#E4202E;--sun:#FFC72C;--green:#2FBF71;--max:92rem;--pad:max(1rem,3vw);--side:max(var(--pad),calc((100vw - var(--max)) / 2))}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+/* the whole interface scales with the screen: 15px on phones, ~17.5px on Full HD, 20px on 2K+ */
+html{font-size:clamp(15px,.42vw + 9.5px,20px);-webkit-text-size-adjust:100%}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif;line-height:1.45}
+body{font-size:1rem;overflow-x:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
-header{position:sticky;top:0;z-index:20;background:rgba(17,20,24,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:10px max(16px,3vw)}
-.logo{display:flex;align-items:stretch;background:#fff;color:var(--ink);border:2px solid var(--ink);outline:1.5px solid #fff;outline-offset:-5px;border-radius:7px;height:38px;font-weight:700;letter-spacing:.04em;flex:none}
-.logo b{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 7px;border-right:2px solid var(--ink);font-size:14px;line-height:1}
-.logo b i{font-style:normal;font-size:8px;display:flex;gap:2px;align-items:center}
-.logo b i:before{content:"";width:9px;height:6px;background:var(--red)}
-.logo span{display:flex;align-items:center;padding:0 10px;font-size:17px}
+header{position:sticky;top:0;z-index:20;background:rgba(17,20,24,.96);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:1.2rem;padding:.6rem var(--side)}
+.logo{display:flex;align-items:stretch;background:#fff;color:var(--ink);border:2px solid var(--ink);outline:1.5px solid #fff;outline-offset:-5px;border-radius:.45rem;height:2.4rem;font-weight:700;letter-spacing:.04em;flex:none}
+.logo b{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 .45rem;border-right:2px solid var(--ink);font-size:.9rem;line-height:1}
+.logo b i{font-style:normal;font-size:.5rem;display:flex;gap:2px;align-items:center}
+.logo b i:before{content:"";width:.55rem;height:.38rem;background:var(--red)}
+.logo span{display:flex;align-items:center;padding:0 .65rem;font-size:1.05rem}
 .logo span em{font-style:normal;color:var(--red)}
-nav.tabs{display:flex;gap:4px;margin-left:8px}
-nav.tabs button{background:none;border:0;color:var(--muted);padding:9px 14px;border-radius:9px;font-weight:600;font-size:15px}
+nav.tabs{display:flex;gap:.25rem}
+nav.tabs button{background:none;border:0;color:var(--muted);padding:.55rem .95rem;border-radius:.6rem;font-weight:600;font-size:.95rem;display:flex;align-items:center;gap:.45rem}
+nav.tabs button svg{width:1.15rem;height:1.15rem;flex:none}
+nav.tabs button:hover{color:var(--text)}
 nav.tabs button.on{background:#fff;color:var(--ink)}
-.sync{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);white-space:nowrap;background:none;border:0;padding:6px 8px;border-radius:8px}
-.sync:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--muted)}
-.sync.ok:before{background:var(--green)}.sync.err:before{background:var(--red)}.sync.busy:before{background:var(--sun)}
-main{padding:18px max(16px,3vw) 90px;max-width:1500px;margin:0 auto}
-h2{font-size:26px;margin:4px 0 14px;line-height:1.1}
-h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:22px 0 10px;font-weight:600}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
-.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.kpi small{display:block;color:var(--muted);font-size:12.5px}
-.kpi b{display:block;font-size:24px;line-height:1.2;white-space:nowrap}
+.sync{margin-left:auto;display:flex;align-items:center;gap:.45rem;font-size:.82rem;color:var(--muted);white-space:nowrap;background:var(--panel);border:1px solid var(--line);padding:.4rem .7rem;border-radius:2rem;max-width:45vw;overflow:hidden;text-overflow:ellipsis}
+.sync:before{content:"";width:.55rem;height:.55rem;border-radius:50%;background:var(--muted);flex:none}
+.sync.ok:before{background:var(--green)}.sync.err{color:#FF9AA0;border-color:#5A2A2F}.sync.err:before{background:var(--red)}.sync.busy:before{background:var(--sun)}
+main{padding:1.2rem var(--side) 5rem;margin:0 auto}
+h2{font-size:1.65rem;margin:.2rem 0 .9rem;line-height:1.1}
+h3{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:1.4rem 0 .65rem;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.65rem;margin-bottom:1rem}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:.9rem;padding:.8rem .95rem}
+.kpi small{display:block;color:var(--muted);font-size:.8rem}
+.kpi b{display:block;font-size:1.5rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi b span{font-size:.9rem;color:var(--muted)}
 .kpi b.pos{color:var(--green)}.kpi b.neg{color:#FF5A64}.kpi b.y{color:var(--sun)}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
-.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
-.seg button{background:none;border:0;color:var(--muted);padding:8px 12px;border-radius:8px;font-size:14px;white-space:nowrap}
+.bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.9rem}
+.bar .grow{flex:1 1 14rem}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:.7rem;padding:3px;gap:2px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.seg button{background:none;border:0;color:var(--muted);padding:.5rem .8rem;border-radius:.5rem;font-size:.9rem;white-space:nowrap}
 .seg button.on{background:#fff;color:var(--ink);font-weight:700}
-input.in,select.in,textarea.in{background:#0E1114;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;width:100%}
+input.in,select.in,textarea.in{background:#0E1114;border:1px solid var(--line);border-radius:.65rem;padding:.62rem .8rem;font-size:max(16px,1rem);width:100%}
+select.in{width:auto}
 input.in:focus,select.in:focus,textarea.in:focus{outline:2px solid var(--red);border-color:transparent}
-.search{flex:1 1 220px;max-width:340px}
-.btn{border:0;border-radius:11px;padding:10px 16px;font-weight:700;font-size:15px;background:var(--panel2);color:var(--text);border:1px solid var(--line);white-space:nowrap}
+.search{flex:1 1 14rem;max-width:24rem}
+.btn{border-radius:.7rem;padding:.62rem 1rem;font-weight:700;font-size:.95rem;background:var(--panel2);color:var(--text);border:1px solid var(--line);white-space:nowrap}
 .btn:hover{border-color:var(--muted)}
 .btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.red:hover{filter:brightness(1.08)}
 .btn.white{background:#fff;color:var(--ink);border-color:#fff}
-.btn.sm{padding:7px 10px;font-size:13.5px;border-radius:9px}
+.btn.sm{padding:.45rem .65rem;font-size:.85rem;border-radius:.55rem}
 .btn.ghost{background:none}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;position:relative}
-.card.sold{opacity:.8}
-.chip{position:absolute;top:10px;right:10px;font-size:11.5px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border-radius:20px;background:#22422F;color:#7DE3A8}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:.8rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:1rem;padding:.85rem;display:flex;flex-direction:column;gap:.6rem;position:relative}
+.card.sold{opacity:.78}
+.chip{position:absolute;top:.6rem;right:.6rem;z-index:1;font-size:.7rem;font-weight:700;letter-spacing:.06em;padding:.2rem .5rem;border-radius:1rem;background:#22422F;color:#7DE3A8}
 .chip.reserved{background:#4A3B10;color:var(--sun)}.chip.sold{background:#3A2C2E;color:#FF9AA0}
-.stage{background:radial-gradient(circle at 50% 40%,#2A3039,#171A1F);border-radius:12px;padding:18px 12px;display:flex;justify-content:center}
-/* plate */
-.pl{display:inline-grid;grid-template-columns:auto 1fr;background:linear-gradient(#fff,#ECECEA);color:var(--ink);border:3px solid var(--ink);outline:2px solid #fff;outline-offset:-7px;border-radius:9px;box-shadow:0 8px 22px rgba(0,0,0,.45);font-weight:700;line-height:1;width:100%;max-width:280px}
-.pl .l{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 9px;border-right:3px solid var(--ink);font-size:25px}
-.pl .l i{font-style:normal;font-size:10px;display:flex;align-items:center;gap:3px;margin-top:3px}
-.pl .l i:before{content:"";width:13px;height:8px;background:var(--red);box-shadow:inset 0 0 0 2.5px var(--red),inset 0 0 0 4px var(--sun)}
-.pl .r{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 10px;font-size:40px;letter-spacing:.03em;white-space:nowrap}
-.pl .r small{font-size:31px}
-.sim{background:linear-gradient(#fff,#ECECEA);color:var(--ink);border:3px solid var(--ink);border-radius:10px 26px 10px 10px;box-shadow:0 8px 22px rgba(0,0,0,.45);padding:9px 14px 10px;font-weight:700;width:100%;max-width:280px}
-.sim .t{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted)}
-.sim .t:before{content:"";width:24px;height:18px;border-radius:4px;background:linear-gradient(135deg,#F6D77A,#C08E2B)}
-.sim .n{font-size:30px;letter-spacing:.02em;white-space:nowrap;margin-top:4px}
+.stage{background:radial-gradient(circle at 50% 40%,#2A3039,#171A1F);border-radius:.75rem;padding:1.6rem .8rem 1.2rem;display:flex;justify-content:center;align-items:center;min-height:8rem}
+/* plate: fixed proportions so every card looks the same */
+.pl{display:grid;grid-template-columns:auto 1fr;background:linear-gradient(#fff,#ECECEA);color:var(--ink);border:3px solid var(--ink);outline:2px solid #fff;outline-offset:-7px;border-radius:.55rem;box-shadow:0 .5rem 1.4rem rgba(0,0,0,.45);font-weight:700;line-height:1;width:min(100%,17rem);height:4.2rem}
+.pl .l{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 .55rem;border-right:3px solid var(--ink);font-size:1.55rem}
+.pl .l i{font-style:normal;font-size:.62rem;display:flex;align-items:center;gap:.2rem;margin-top:.2rem}
+.pl .l i:before{content:"";width:.8rem;height:.5rem;background:var(--red);box-shadow:inset 0 0 0 2px var(--red),inset 0 0 0 3.5px var(--sun)}
+.pl .r{display:flex;align-items:center;justify-content:center;gap:.6rem;padding:0 .6rem;font-size:2.5rem;letter-spacing:.03em;white-space:nowrap}
+.pl .r small{font-size:1.9rem}
+.sim{background:linear-gradient(#fff,#ECECEA);color:var(--ink);border:3px solid var(--ink);border-radius:.6rem 1.6rem .6rem .6rem;box-shadow:0 .5rem 1.4rem rgba(0,0,0,.45);padding:.55rem .85rem .6rem;font-weight:700;width:min(100%,17rem);height:4.2rem;display:flex;flex-direction:column;justify-content:center}
+.sim .t{display:flex;align-items:center;gap:.45rem;font-size:.68rem;color:#6B7280}
+.sim .t:before{content:"";width:1.3rem;height:.95rem;border-radius:.25rem;background:linear-gradient(135deg,#F6D77A,#C08E2B)}
+.sim .n{font-size:1.75rem;letter-spacing:.02em;white-space:nowrap;line-height:1.1}
 .sim .n em{font-style:normal;color:var(--red)}
-.price{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.price b{font-size:24px;white-space:nowrap}
-.price span{color:var(--muted);font-size:13px}
-.meta{color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.price{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap}
+.price b{font-size:1.5rem;white-space:nowrap}
+.price span{color:var(--muted);font-size:.82rem}
+.meta{color:var(--muted);font-size:.82rem;display:flex;flex-wrap:wrap;gap:.25rem .75rem}
 .meta .pos{color:var(--green)}.meta .neg{color:#FF5A64}
-.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
-.empty{border:1px dashed var(--line);border-radius:16px;padding:34px;text-align:center;color:var(--muted)}
-.empty b{display:block;color:var(--text);font-size:18px;margin-bottom:6px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin-top:auto}
+.acts .btn{width:100%;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.acts .wide{grid-column:span 2}
+.empty{border:1px dashed var(--line);border-radius:1rem;padding:2.2rem;text-align:center;color:var(--muted);grid-column:1/-1}
+.empty b{display:block;color:var(--text);font-size:1.15rem;margin-bottom:.4rem}
 /* finance */
-.chart{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 14px 8px}
-.bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:170px}
-.bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}
-.bars i{display:block;width:100%;border-radius:5px 5px 2px 2px;background:var(--green);min-height:2px}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:1rem;padding:.9rem .9rem .5rem}
+.bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:.4rem;align-items:end;height:11rem}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:.25rem}
+.bars i{display:block;width:100%;max-width:3.5rem;border-radius:.3rem .3rem .1rem .1rem;background:var(--green);min-height:2px}
 .bars i.neg{background:var(--red)}
-.bars small{font-size:11px;color:var(--muted);white-space:nowrap}
-.bars em{font-style:normal;font-size:10.5px;color:var(--text);white-space:nowrap}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
-th{color:var(--muted);font-weight:600;font-size:12.5px}
+.bars i.zero{background:var(--line)}
+.bars{position:relative}
+.bars.none:after{content:"Пока нет продаж — график появится после первой";position:absolute;inset:0 0 1.4rem;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.9rem;text-align:center}
+.bars small{font-size:.7rem;color:var(--muted);white-space:nowrap}
+.bars em{font-style:normal;font-size:.68rem;color:var(--text);white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:.55rem .5rem;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:600;font-size:.78rem}
 td.n,th.n{text-align:right;white-space:nowrap}
+tr[data-tx]:hover td{background:var(--panel)}
 .pos{color:var(--green)}.neg{color:#FF5A64}
-.scroll{overflow-x:auto}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:1rem;padding:.2rem .6rem}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr));gap:0 1rem}
 /* studio */
-#studioFrame{width:100%;height:calc(100vh - 140px);border:1px solid var(--line);border-radius:14px;background:var(--panel);display:block}
+#v-studio{margin:-1.2rem calc(-1 * var(--side)) -5rem}
+#studioFrame{width:100%;height:calc(100dvh - 3.7rem);border:0;background:var(--bg);display:block}
 /* settings */
-.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;max-width:760px}
-.box p{margin:6px 0;color:var(--muted)}
-.big{font-size:22px;font-weight:700;color:var(--text);letter-spacing:.03em;word-break:break-all}
-.pin{font-size:34px;letter-spacing:.2em;color:var(--sun);font-weight:700}
-label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.row>*{flex:1 1 140px}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr));gap:.9rem;align-items:start}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:1rem;padding:1rem 1.1rem}
+.box h3{margin-top:0}
+.box p{margin:.4rem 0;color:var(--muted);font-size:.92rem}
+.box .note{font-size:.82rem}
+.big{font-size:1.35rem;font-weight:700;color:var(--text);letter-spacing:.03em;word-break:break-all}
+.pin{font-size:2.1rem;letter-spacing:.2em;color:var(--sun);font-weight:700}
+.status{display:inline-flex;align-items:center;gap:.45rem;font-weight:700;font-size:.9rem;padding:.35rem .7rem;border-radius:2rem;background:var(--panel2)}
+.status:before{content:"";width:.55rem;height:.55rem;border-radius:50%;background:var(--muted)}
+.status.ok{color:#7DE3A8}.status.ok:before{background:var(--green)}
+.status.err{color:#FF9AA0}.status.err:before{background:var(--red)}
+label.f{display:block;font-size:.8rem;color:var(--muted);margin:.65rem 0 .3rem}
+.row{display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap}
+.row>*{flex:1 1 9rem}
+.row .narrow{flex:0 0 5.5rem}
 /* dialog */
-dialog{border:0;border-radius:18px;background:var(--panel);color:var(--text);padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px);box-shadow:0 30px 80px rgba(0,0,0,.6)}
-dialog::backdrop{background:rgba(5,6,8,.7)}
-dialog form{padding:18px;display:flex;flex-direction:column;gap:2px}
-dialog h4{margin:0 0 6px;font-size:21px}
-.dacts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
-.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.quick button{flex:1 1 70px}
-.calc{background:#0E1114;border-radius:10px;padding:10px 12px;margin-top:10px;display:flex;justify-content:space-between;gap:10px;font-size:14px}
-.calc b{font-size:18px}
-.costs{display:flex;flex-direction:column;gap:6px;margin-top:6px}
-.costs div{display:grid;grid-template-columns:110px 1fr auto;gap:6px}
-.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:#fff;color:var(--ink);padding:11px 16px;border-radius:11px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;z-index:99;white-space:nowrap}
+dialog{border:0;border-radius:1.1rem;background:var(--panel);color:var(--text);padding:0;width:min(36rem,calc(100vw - 1.25rem));max-height:calc(100dvh - 1.25rem);box-shadow:0 2rem 5rem rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(5,6,8,.72)}
+dialog form{padding:1.1rem;display:flex;flex-direction:column;gap:2px}
+dialog h4{margin:0 0 .4rem;font-size:1.3rem}
+.dacts{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.9rem;flex-wrap:wrap}
+.quick{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem}
+.quick button{flex:1 1 4.5rem}
+.calc{background:#0E1114;border-radius:.65rem;padding:.65rem .8rem;margin-top:.65rem;display:flex;justify-content:space-between;gap:.65rem;font-size:.9rem}
+.calc b{font-size:1.15rem}
+.costs{display:flex;flex-direction:column;gap:.4rem;margin-top:.4rem}
+.costs div{display:grid;grid-template-columns:7rem 1fr auto;gap:.4rem}
+.toast{position:fixed;left:50%;bottom:2rem;transform:translateX(-50%) translateY(1.2rem);background:#fff;color:var(--ink);padding:.7rem 1rem;border-radius:.7rem;font-weight:700;opacity:0;transition:.25s;pointer-events:none;z-index:99;max-width:calc(100vw - 2rem);text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
-.menu{position:relative}
-@media (max-width:760px){
-  header{padding:8px 12px;backdrop-filter:none;background:#111418}
-  .logo span{font-size:15px}
-  nav.tabs{position:fixed;bottom:0;left:0;right:0;margin:0;background:#14171C;border-top:1px solid var(--line);padding:6px 6px max(6px,env(safe-area-inset-bottom));justify-content:space-around;z-index:30}
-  nav.tabs button{flex:1;padding:10px 4px;font-size:13.5px}
-  main{padding:12px 10px 100px}
-  h2{font-size:22px}
-  .kpi b{font-size:20px}
-  .grid{grid-template-columns:minmax(0,1fr)}
-  .cols{grid-template-columns:minmax(0,1fr)}
-  #studioFrame{height:calc(100dvh - 128px);border-radius:0;border-left:0;border-right:0;margin:0 -10px;width:calc(100% + 20px)}
-  .search{max-width:none}
-  .bars em{display:none}
+@media (max-width:900px){
+  .logo span{display:none}
+  nav.tabs button{padding:.55rem .7rem}
 }
+@media (max-width:760px){
+  header{padding:.5rem .75rem;gap:.6rem}
+  .logo span{display:flex;font-size:.95rem}
+  nav.tabs{position:fixed;bottom:0;left:0;right:0;margin:0;background:#14171C;border-top:1px solid var(--line);padding:.35rem .35rem max(.35rem,env(safe-area-inset-bottom));justify-content:space-around;z-index:30}
+  nav.tabs button{flex:1;flex-direction:column;gap:.15rem;padding:.45rem .2rem;font-size:.75rem;border-radius:.6rem}
+  nav.tabs button.on{background:var(--panel2);color:#fff}
+  nav.tabs button.on svg{color:var(--red)}
+  main{padding:.8rem .65rem 6.5rem}
+  h2{font-size:1.4rem}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .kpi{padding:.65rem .75rem}
+  .kpi b{font-size:1.2rem}
+  .search{max-width:none;flex-basis:100%}
+  #sort,#addBtn{flex:1 1 40%}
+  .bar .seg{flex:1 1 auto}
+  .bar .seg button{flex:1}
+  #v-studio{margin:-.8rem -.65rem -6.5rem}
+  #studioFrame{height:calc(100dvh - 3.2rem - 4.1rem - env(safe-area-inset-bottom))}
+  .bars em{display:none}
+  .bars{height:8rem}
+  .toast{bottom:5.5rem}
+  .sync{max-width:40vw;font-size:.75rem}
+}
+/* inside Telegram: Telegram draws its own header, keep ours compact */
+.tg header{padding-top:.4rem;padding-bottom:.4rem}
 </style>
 </head>
 <body>
 <header>
   <div class="logo" aria-label="AVTONOMERA.KG"><b>01<i>KG</i></b><span>AVTONOMERA<em>.KG</em></span></div>
   <nav class="tabs" id="tabs">
-    <button data-v="sklad" class="on">Склад</button>
-    <button data-v="money">Финансы</button>
-    <button data-v="studio">Студия</button>
-    <button data-v="settings">Настройки</button>
+    <button data-v="sklad" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v10"/></svg>Склад</button>
+    <button data-v="money"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Финансы</button>
+    <button data-v="studio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Студия</button>
+    <button data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Настройки</button>
   </nav>
   <button class="sync" id="sync" title="Синхронизировать сейчас">…</button>
 </header>
@@ -153,7 +191,7 @@ dialog h4{margin:0 0 6px;font-size:21px}
       <input class="in search" id="q" type="search" placeholder="Поиск: 777, AAA, 0555…" autocomplete="off">
       <div class="seg" id="fKind"><button data-v="all" class="on">Все</button><button data-v="car">Автономера</button><button data-v="tel">Телефоны</button></div>
       <div class="seg" id="fStatus"><button data-v="active" class="on">В продаже</button><button data-v="reserved">Бронь</button><button data-v="sold">Проданы</button><button data-v="all">Все</button></div>
-      <select class="in" id="sort" style="width:auto"><option value="new">Сначала новые</option><option value="price-desc">Цена ↓</option><option value="price-asc">Цена ↑</option><option value="old">Дольше всех на складе</option></select>
+      <select class="in" id="sort"><option value="new">Сначала новые</option><option value="price-desc">Цена ↓</option><option value="price-asc">Цена ↑</option><option value="old">Дольше всех на складе</option></select>
       <button class="btn red" id="addBtn">+ Добавить номер</button>
     </div>
     <div class="grid" id="list"></div>
@@ -186,23 +224,25 @@ dialog h4{margin:0 0 6px;font-size:21px}
   <!-- SETTINGS -->
   <section id="v-settings" hidden>
     <h2>Настройки</h2>
+    <div class="sgrid">
     <div class="box" id="cloudBox">
-      <h3 style="margin-top:0">Облако — Google Таблица</h3>
-      <p>Учёт хранится в вашей Google Таблице и доступен отовсюду: компьютер, телефон, Telegram. Ссылку и ключ берите в таблице: меню <b>AVTONOMERA → Ключ и ссылки</b>.</p>
+      <h3>Облако — Google Таблица</h3>
+      <div id="cStatus" class="status">Не подключено</div>
+      <p>Учёт хранится в вашей Google Таблице и доступен отовсюду: компьютер, телефон, Telegram. Ссылка — в Apps Script: <b>Развернуть → Управление развертываниями → URL</b> (оканчивается на <b>/exec</b>). Ключ — в таблице: <b>AVTONOMERA → Ключ и ссылки</b>.</p>
       <div id="cloudFields"><label class="f" for="cUrl">Ссылка Google Script</label><input class="in" id="cUrl" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocomplete="off">
       <label class="f" for="cKey">Ключ доступа</label><input class="in" id="cKey" placeholder="24 символа" autocomplete="off" spellcheck="false">
       <div class="dacts" style="justify-content:flex-start"><button class="btn red" id="cBtn">Подключить облако</button><button class="btn ghost" id="cOff">Отключить</button></div></div>
-      <p id="cMsg"></p>
+      <p id="cMsg" class="note"></p>
     </div>
     <div class="box" id="connPc" hidden>
-      <h3 style="margin-top:0">Подключить телефон</h3>
-      <p>1. Телефон и компьютер — в одной Wi‑Fi сети. 2. В приложении на телефоне: Настройки → «Адрес компьютера» и PIN:</p>
+      <h3>Без интернета — по Wi‑Fi</h3>
+      <p>Запасной способ, если нет облака: телефон в той же Wi‑Fi, в приложении на телефоне — «Адрес компьютера» и PIN:</p>
       <div id="pcAddr" class="big"></div>
       <div class="pin" id="pcPin"></div>
       <p>Если Windows спросит про брандмауэр для Node.js — разрешите «Частные сети». Данные хранятся тут: <span id="pcDir"></span></p>
     </div>
     <div class="box" id="connPhone">
-      <h3 style="margin-top:0">Связь с компьютером</h3>
+      <h3>Связь с компьютером по Wi‑Fi</h3>
       <p>Всё, что вы вводите, сохраняется на этом устройстве. Когда компьютер с программой включён и вы в той же Wi‑Fi — данные сами обмениваются в обе стороны.</p>
       <div class="row" id="srvRow"><div><label class="f" for="srv">Адрес компьютера</label><input class="in" id="srv" placeholder="192.168.1.5:7777" inputmode="url" autocomplete="off"></div></div>
       <div class="row"><div><label class="f" for="pinIn">PIN</label><input class="in" id="pinIn" inputmode="numeric" maxlength="6" placeholder="6 цифр" autocomplete="off"></div></div>
@@ -210,15 +250,16 @@ dialog h4{margin:0 0 6px;font-size:21px}
       <p id="connMsg"></p>
     </div>
     <div class="box">
-      <h3 style="margin-top:0">Для картинок</h3>
+      <h3>Для картинок</h3>
       <label class="f" for="sHandle">Ваш номер WhatsApp на картинках</label><input class="in" id="sHandle" inputmode="tel">
-      <div class="row"><div style="flex:0 0 90px"><label class="f" for="sBreg">Регион</label><input class="in" id="sBreg" maxlength="2" inputmode="numeric"></div><div><label class="f" for="sBrand">Логотип для номеров телефона</label><input class="in" id="sBrand"></div></div>
-      <label class="f" for="sCur">Валюта</label><input class="in" id="sCur" style="max-width:160px">
+      <div class="row"><div class="narrow"><label class="f" for="sBreg">Регион</label><input class="in" id="sBreg" maxlength="2" inputmode="numeric"></div><div><label class="f" for="sBrand">Логотип для номеров телефона</label><input class="in" id="sBrand"></div></div>
+      <label class="f" for="sCur">Валюта</label><input class="in" id="sCur" style="max-width:10rem">
     </div>
     <div class="box">
-      <h3 style="margin-top:0">Резервная копия</h3>
-      <p>На компьютере копия делается сама каждый день (папка data/backups). Здесь можно сохранить файл вручную или перенести данные.</p>
+      <h3>Резервная копия</h3>
+      <p>При облаке копия — сама Google Таблица (Файл → Создать копию). Здесь можно сохранить файл вручную или перенести данные.</p>
       <div class="row"><button class="btn" id="expJson">Сохранить копию (JSON)</button><button class="btn" id="expCsv">Таблица номеров (CSV)</button><label class="btn" style="text-align:center">Загрузить копию<input type="file" id="impJson" accept=".json,application/json" hidden></label></div>
+    </div>
     </div>
   </section>
 </main>
@@ -227,8 +268,8 @@ dialog h4{margin:0 0 6px;font-size:21px}
 <dialog id="dItem"><form method="dialog" id="fItem">
   <h4 id="dItemT">Новый номер</h4>
   <div class="seg" id="iKind" style="align-self:flex-start"><button type="button" data-v="car" class="on">Автономер</button><button type="button" data-v="tel">Номер телефона</button></div>
-  <div id="iCar" class="row"><div style="flex:0 0 80px"><label class="f">Регион</label><input class="in" id="iRegion" maxlength="2" inputmode="numeric" value="01"></div><div><label class="f">Номер</label><input class="in" id="iNum" maxlength="4" inputmode="numeric"></div><div><label class="f">Серия</label><input class="in" id="iSer" maxlength="3" style="text-transform:uppercase"></div></div>
-  <div id="iTel" class="row" hidden><div><label class="f">Номер телефона</label><input class="in" id="iPhone" inputmode="tel" placeholder="555 777 777"></div><div style="flex:0 0 150px"><label class="f">Оператор</label><input class="in" id="iOp" placeholder="O!, Beeline, MegaCom"></div></div>
+  <div id="iCar" class="row"><div class="narrow"><label class="f">Регион</label><input class="in" id="iRegion" maxlength="2" inputmode="numeric" value="01"></div><div><label class="f">Номер</label><input class="in" id="iNum" maxlength="4" inputmode="numeric"></div><div><label class="f">Серия</label><input class="in" id="iSer" maxlength="3" style="text-transform:uppercase"></div></div>
+  <div id="iTel" class="row" hidden><div><label class="f">Номер телефона</label><input class="in" id="iPhone" inputmode="tel" placeholder="555 777 777"></div><div style="flex:0 0 9.5rem"><label class="f">Оператор</label><input class="in" id="iOp" placeholder="O!, Beeline, MegaCom"></div></div>
   <div class="row"><div><label class="f">Купил за</label><input class="in money" id="iBuy" inputmode="numeric"></div><div><label class="f">Дата покупки</label><input class="in" id="iBuyDate" type="date"></div></div>
   <div class="row"><div><label class="f">Цена продажи</label><input class="in money" id="iPrice" inputmode="numeric"></div><div><label class="f">Статус</label><select class="in" id="iStatus"><option value="stock">В наличии</option><option value="reserved">Бронь</option><option value="sold">Продан</option></select></div></div>
   <label class="f">У кого купил / заметка</label><input class="in" id="iNote">
@@ -241,7 +282,7 @@ dialog h4{margin:0 0 6px;font-size:21px}
 
 <dialog id="dPrice"><form method="dialog">
   <h4>Цена: <span id="pLabel"></span></h4>
-  <input class="in money" id="pVal" inputmode="numeric" style="font-size:30px;font-weight:700">
+  <input class="in money" id="pVal" inputmode="numeric" style="font-size:1.9rem;font-weight:700">
   <div class="quick"><button type="button" class="btn sm" data-d="-5000">−5 000</button><button type="button" class="btn sm" data-d="-1000">−1 000</button><button type="button" class="btn sm" data-d="1000">+1 000</button><button type="button" class="btn sm" data-d="5000">+5 000</button></div>
   <div class="calc" id="pCalc"></div>
   <div class="dacts"><button value="cancel" class="btn">Отмена</button><button value="ok" class="btn red">Сохранить цену</button></div>
@@ -249,7 +290,7 @@ dialog h4{margin:0 0 6px;font-size:21px}
 
 <dialog id="dSell"><form method="dialog">
   <h4>Продажа: <span id="sLabel"></span></h4>
-  <div class="row"><div><label class="f">Продал за</label><input class="in money" id="sVal" inputmode="numeric" style="font-size:24px;font-weight:700"></div><div><label class="f">Дата</label><input class="in" id="sDate" type="date"></div></div>
+  <div class="row"><div><label class="f">Продал за</label><input class="in money" id="sVal" inputmode="numeric" style="font-size:1.5rem;font-weight:700"></div><div><label class="f">Дата</label><input class="in" id="sDate" type="date"></div></div>
   <label class="f">Покупатель / заметка</label><input class="in" id="sBuyer">
   <div class="calc" id="sCalc"></div>
   <div class="dacts"><button value="cancel" class="btn">Отмена</button><button value="ok" class="btn red">Продано ✓</button></div>
@@ -257,7 +298,7 @@ dialog h4{margin:0 0 6px;font-size:21px}
 
 <dialog id="dTx"><form method="dialog">
   <h4 id="tTitle"></h4>
-  <div class="row"><div><label class="f">Сумма</label><input class="in money" id="tVal" inputmode="numeric" style="font-size:24px;font-weight:700"></div><div><label class="f">Дата</label><input class="in" id="tDate" type="date"></div></div>
+  <div class="row"><div><label class="f">Сумма</label><input class="in money" id="tVal" inputmode="numeric" style="font-size:1.5rem;font-weight:700"></div><div><label class="f">Дата</label><input class="in" id="tDate" type="date"></div></div>
   <label class="f">Комментарий</label><input class="in" id="tNote">
   <div class="dacts"><button type="button" class="btn ghost" id="tDel" style="margin-right:auto;color:#FF7A82">Удалить</button><button value="cancel" class="btn">Отмена</button><button value="ok" class="btn red">Сохранить</button></div>
 </form></dialog>
@@ -319,7 +360,8 @@ function apiBase() {
 }
 let syncing = false, syncTimer = null;
 const syncSoon = () => { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 600); };
-function setSync(cls, text) { const b = $('sync'); b.className = 'sync ' + cls; b.textContent = text; }
+// on a phone the status pill shows a short form; the full text is in the tooltip
+function setSync(cls, text) { const b = $('sync'); b.className = 'sync ' + cls; b.title = text + ' — нажмите, чтобы обновить'; b.textContent = innerWidth > 760 ? text : cls === 'ok' ? text.replace(/^\D+/, '') : cls === 'busy' ? '…' : text.split(' · ')[0].replace('Облако не отвечает', 'Нет связи').replace('Нет связи с компьютером', 'Нет связи').replace('Только на этом устройстве', 'Офлайн'); }
 async function sync(manual) {
   const base = apiBase();
   if (base === null) { setSync('', 'Только на этом устройстве'); return; }
@@ -346,12 +388,14 @@ async function sync(manual) {
     }
     for (const k in sent) if (S.dirty[k] === sent[k]) delete S.dirty[k];
     S.rev = res.rev; S.lastSync = Date.now(); persist(); renderAll();
-    setSync('ok', 'Синхронизировано ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
+    S.cloudErr = ''; setSync('ok', 'Синхронизировано ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
     if (manual) toast('Данные обновлены');
     if (pendingPost) runPendingPost();
   } catch (e) {
     const n = Object.keys(S.dirty).length;
-    setSync('err', (base === 'cloud' ? 'Нет интернета' : 'Нет связи с компьютером') + (n ? ` · ${n} ждут` : ''));
+    S.cloudErr = base === 'cloud' ? (navigator.onLine === false ? 'Нет интернета' : 'Облако не отвечает — проверьте ссылку в Настройках') : '';
+    setSync('err', (base === 'cloud' ? (navigator.onLine === false ? 'Нет интернета' : 'Облако не отвечает') : 'Нет связи с компьютером') + (n ? ` · ${n} ждут` : ''));
+    if (!$('v-settings').hidden) cloudStatus();
     if (manual) toast('Компьютер недоступен — данные сохранены здесь');
   } finally { syncing = false; }
 }
@@ -405,7 +449,7 @@ function renderStock() {
   const withPrice = act.filter(i => num(i.price));
   const pot = withPrice.reduce((a, i) => a + num(i.price) - costOf(i), 0);
   $('stockKpis').innerHTML = `
-    <div class="kpi"><small>В продаже</small><b>${act.length} <span style="font-size:14px;color:var(--muted)">шт</span></b></div>
+    <div class="kpi"><small>В продаже</small><b>${act.length} <span>шт</span></b></div>
     <div class="kpi"><small>Вложено в эти номера</small><b>${money(costAct)}</b></div>
     <div class="kpi"><small>По цене продажи</small><b class="y">${money(priceAct)}</b></div>
     <div class="kpi"><small>Возможная прибыль</small><b class="${pot >= 0 ? 'pos' : 'neg'}">${signed(pot)}</b></div>`;
@@ -427,7 +471,7 @@ function renderStock() {
       <div class="stage">${plateHTML(i)}</div>${head}
       <div class="meta"><span>купил ${c ? money(c) : '—'}</span>${d != null && !sold ? `<span>${d} дн. на складе</span>` : ''}${(sold || p) && c ? `<span class="${prof >= 0 ? 'pos' : 'neg'}">${sold ? 'прибыль' : 'маржа'} ${signed(prof)}</span>` : ''}${i.note ? `<span>${esc(i.note)}</span>` : ''}</div>
       <div class="acts">${sold ? '' : `<button class="btn sm white" data-a="price">Цена</button><button class="btn sm red" data-a="sell">Продал</button>`}
-        <button class="btn sm" data-a="post">Пост</button><button class="btn sm" data-a="ad">Реклама без лого</button><button class="btn sm ghost" data-a="edit">Изменить</button></div></article>`;
+        <button class="btn sm" data-a="post" title="Картинка для Instagram с вашим логотипом">Пост</button><button class="btn sm wide" data-a="ad" title="Картинка без нашего логотипа и контакта — для других продавцов">Реклама без лого</button><button class="btn sm ghost" data-a="edit">Изменить</button></div></article>`;
   }).join('');
 }
 $('list').onclick = e => {
@@ -538,13 +582,14 @@ function renderMoney() {
     <div class="kpi"><small>Свободные деньги (касса)</small><b class="${cash >= 0 ? '' : 'neg'}">${money(cash)}</b></div>
     <div class="kpi"><small>Выручка${per === 'all' ? '' : ' за период'}</small><b class="y">${money(rev)}</b></div>
     <div class="kpi"><small>Чистая прибыль${per === 'all' ? '' : ' за период'}</small><b class="${profit >= 0 ? 'pos' : 'neg'}">${signed(profit)}</b></div>
-    <div class="kpi"><small>Продано · средняя прибыль</small><b>${sold.length} шт · ${sold.length ? signed((rev - cost) / sold.length) : '0'}</b></div>`;
+    <div class="kpi"><small>Продано (ср. прибыль)</small><b>${sold.length} шт · ${sold.length ? signed((rev - cost) / sold.length) : '0'}</b></div>`;
   // 12 months
   const now = new Date(), months = [];
   for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
   const pm = months.map(m => its.filter(i => i.status === 'sold' && (i.soldDate || '').startsWith(m)).reduce((a, i) => a + num(i.soldPrice) - costOf(i), 0) - tx.filter(t => t.type === 'expense' && (t.date || '').startsWith(m)).reduce((a, t) => a + t.amount, 0));
   const mx = Math.max(1, ...pm.map(Math.abs)), MN = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-  $('bars').innerHTML = pm.map((v, k) => `<div title="${months[k]}: ${signed(v)}"><em>${v ? signed(v / 1000) + 'k' : ''}</em><i class="${v < 0 ? 'neg' : ''}" style="height:${Math.round(Math.abs(v) / mx * 120)}px"></i><small>${MN[+months[k].slice(5) - 1]}</small></div>`).join('');
+  $('bars').classList.toggle('none', pm.every(v => !v));
+  $('bars').innerHTML = pm.map((v, k) => `<div title="${months[k]}: ${signed(v)}"><em>${v ? signed(v / 1000) + 'k' : ''}</em><i class="${v < 0 ? 'neg' : v ? '' : 'zero'}" style="height:${Math.max(1.5, Math.round(Math.abs(v) / mx * 85))}%"></i><small>${MN[+months[k].slice(5) - 1]}</small></div>`).join('');
   // journal
   const ev = [
     ...tx.filter(t => inPeriod(t.date, per)).map(t => ({ d: t.date, t: TXN[t.type] + (t.note ? ' · ' + t.note : ''), a: t.type === 'invest' ? t.amount : -t.amount, id: t.id })),
@@ -595,8 +640,14 @@ function loadSettings() {
   $('srv').value = S.server || ''; $('pinIn').value = S.pin || '';
   $('connPc').hidden = !isPcHost || cloudOn(); $('connPhone').hidden = isPcHost || cloudOn() || isHttp && !isLocalSrv; $('srvRow').hidden = isHttp;
   $('cUrl').value = S.cloud.url || ''; $('cKey').value = S.cloud.key || ''; $('cloudFields').hidden = inTg;
-  $('cMsg').textContent = inTg ? 'Вы в Telegram — вход по вашему аккаунту Telegram.' : cloudOn() ? 'Облако подключено ✓' : '';
+  $('cMsg').textContent = inTg ? 'Вы в Telegram — вход по вашему аккаунту Telegram.' : '';
+  cloudStatus();
   if (isPcHost) fetch('/api/info').then(r => r.json()).then(i => { $('pcAddr').innerHTML = i.ips.length ? esc(i.ips[0] + ':' + i.port) + (i.ips.length > 1 ? '<div style="font-size:13px;color:var(--muted);font-weight:400">если не подключается, попробуйте: ' + i.ips.slice(1).map(ip => esc(ip + ':' + i.port)).join(', ') + '</div>' : '') : 'Компьютер не подключён к Wi‑Fi'; $('pcPin').textContent = i.pin; $('pcDir').textContent = i.dataDir; }).catch(() => {});
+}
+function cloudStatus() {
+  const el = $('cStatus'), on = cloudOn();
+  el.className = 'status ' + (!on ? '' : S.cloudErr ? 'err' : S.lastSync ? 'ok' : '');
+  el.textContent = !on ? 'Не подключено' : S.cloudErr ? S.cloudErr : S.lastSync ? 'Подключено · ' + new Date(S.lastSync).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'Подключаюсь…';
 }
 function saveSettings() { put('settings', { ...(S.settings.main || {}), id: 'main', handle: $('sHandle').value.trim(), brand: $('sBrand').value.trim().toUpperCase(), bregion: $('sBreg').value.replace(/\D/g, '').slice(0, 2), cur: $('sCur').value.trim() || 'сом' }); }
 ['sHandle', 'sBrand', 'sBreg', 'sCur'].forEach(id => $(id).addEventListener('change', () => { saveSettings(); toast('Сохранено'); }));
@@ -617,10 +668,10 @@ $('cBtn').onclick = async () => {
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) { $('cMsg').textContent = /\/dev$/.test(url) ? 'Это тестовая ссылка (/dev). Нужна ссылка, которая оканчивается на /exec: Развернуть → Управление развертываниями.' : 'Нужна ссылка вида https://script.google.com/macros/s/…/exec (Развернуть → Управление развертываниями).'; return; }
   if (S.cloud.url && S.cloud.url !== url) S.cloud.key = '';
   const old = { ...S.cloud }; S.cloud = { url, key }; $('cMsg').textContent = 'Проверяю…';
-  try { await cloud('ping'); S.rev = 0; markAllDirty(); persist(); $('cMsg').textContent = 'Облако подключено ✓ Данные загружаются в таблицу.'; sync(true); loadSettings(); }
+  try { await cloud('ping'); S.rev = 0; S.cloudErr = ''; markAllDirty(); persist(); if (isLocalSrv) fetch('/api/cloud', { method: 'POST', body: JSON.stringify(S.cloud) }).catch(() => {}); $('cMsg').textContent = 'Облако подключено ✓ Данные загружаются в таблицу.'; sync(true); loadSettings(); }
   catch (e) { S.cloud = old; $('cMsg').textContent = e.auth ? 'Таблица найдена, но ключ неверный.' : 'Google не ответил по этой ссылке. Скорее всего это не та ссылка: откройте Apps Script → Развернуть → Управление развертываниями и скопируйте «URL веб-приложения» (оканчивается на /exec).'; }
 };
-$('cOff').onclick = () => { if (!confirmBox('Отключить облако на этом устройстве? Данные останутся здесь.')) return; S.cloud = { url: '', key: '' }; S.rev = 0; markAllDirty(); persist(); loadSettings(); sync(); };
+$('cOff').onclick = () => { if (!confirmBox('Отключить облако на этом устройстве? Данные останутся здесь.')) return; S.cloud = { url: '', key: '' }; if (isLocalSrv) fetch('/api/cloud', { method: 'POST', body: '{}' }).catch(() => {}); S.rev = 0; markAllDirty(); persist(); loadSettings(); sync(); };
 function download(name, text, mime) {
   if (window.AvtoApp && AvtoApp.saveFile) { const r = AvtoApp.saveFile(btoa(unescape(encodeURIComponent(text))), name, mime); toast(r === 'ok' ? 'Сохранено в «Загрузки»' : 'Ошибка: ' + r); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
@@ -654,7 +705,11 @@ if (inTg) {
   sc.onload = () => { const W = window.Telegram && Telegram.WebApp; if (!W) return; W.ready(); W.expand(); try { W.setHeaderColor('#111418'); W.setBackgroundColor('#111418'); } catch (e) {} };
   document.head.appendChild(sc);
 }
-renderAll(); sync();
+renderAll();
+if (isLocalSrv && !inTg) fetch('/api/info').then(r => r.json()).then(i => {
+  if (i.cloud && i.cloud.url && (i.cloud.url !== S.cloud.url || i.cloud.key !== S.cloud.key)) { S.cloud = { url: i.cloud.url, key: i.cloud.key }; S.rev = 0; S.cloudErr = ''; markAllDirty(); persist(); }
+}).catch(() => {}).finally(() => sync());
+else sync();
 if (pendingPost && S.items[pendingPost]) runPendingPost();
 }
 </script>
