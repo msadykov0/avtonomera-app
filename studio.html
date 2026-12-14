@@ -536,6 +536,45 @@ function plateOnly(d) {
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g transform="translate(${m} ${m})">${tel ? simCard(d) : plate(d)}</g></svg>`, W, H };
 }
 
+// ---------- price list: many numbers on one picture, no logo, no contact ----------
+// items: [{ kind, region, num, ser, tel, op, price }]; returns pages [{ svg, W, H }]
+const LIST_FMT = { post: { H: 1350, rows: 6, top: 300 }, square: { H: 1080, rows: 5, top: 250 }, story: { H: 1920, rows: 9, top: 400 } };
+function composeList(items, fmtKey = 'post', themeKey = 'light', opts = {}) {
+  const f = LIST_FMT[fmtKey] || LIST_FMT.post, t = THEMES[themeKey] || THEMES.light, W = 1080, H = f.H, M = 70;
+  const rowH = Math.min(165, (H - f.top - 110) / f.rows), pages = [];
+  const hasCar = items.some(i => i.kind !== 'tel'), hasTel = items.some(i => i.kind === 'tel');
+  const sub = hasCar && hasTel ? 'АВТОНОМЕРА  ·  НОМЕРА ТЕЛЕФОНОВ' : hasTel ? 'КРАСИВЫЕ НОМЕРА ТЕЛЕФОНОВ' : 'КРАСИВЫЕ АВТОНОМЕРА KG';
+  const total = Math.max(1, Math.ceil(items.length / f.rows));
+  for (let p = 0; p < total; p++) {
+    const chunk = items.slice(p * f.rows, (p + 1) * f.rows);
+    let s = `<defs><pattern id="lgrid" width="54" height="54" patternUnits="userSpaceOnUse"><path d="M54 0H0V54" fill="none" stroke="${C.ink}" stroke-width="1" opacity=".07"/></pattern>
+      <pattern id="ldots" width="34" height="34" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="2" fill="#fff" opacity=".07"/></pattern>
+      <radialGradient id="ldk" cx=".5" cy=".3" r=".9"><stop offset="0" stop-color="#262C35"/><stop offset=".65" stop-color="#15181D"/><stop offset="1" stop-color="#0E1013"/></radialGradient>
+      <filter id="lsh" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="9"/></filter></defs>`;
+    s += t.bg === 'dark' ? `<rect width="${W}" height="${H}" fill="url(#ldk)"/><rect width="${W}" height="${H}" fill="url(#ldots)"/>`
+      : t.bg === 'red' ? `<rect width="${W}" height="${H}" fill="${C.red}"/><rect width="${W}" height="${H}" fill="url(#ldots)"/>`
+      : `<rect width="${W}" height="${H}" fill="${t.bg}"/><rect width="${W}" height="${H}" fill="url(#lgrid)"/>`;
+    const ty = f.top - 175;
+    s += txt(opts.title || 'НОМЕРА', 'bold', { x: M, y: ty, cap: 92, fill: t.text, ls: 2, maxW: W - 2 * M });
+    s += txt(opts.title2 || 'В ПРОДАЖЕ', 'bold', { x: M, y: ty + 108, cap: 92, fill: t.accent, ls: 2, maxW: W - 2 * M });
+    s += txt(sub, 'bold', { x: M, y: ty + 160, cap: 26, fill: t.sub, ls: 4, maxW: W - 2 * M });
+    if (total > 1) s += txt(`${p + 1}/${total}`, 'bold', { x: W - M, y: ty, cap: 40, anchor: 'end', fill: t.sub, ls: 2 });
+    chunk.forEach((it, i) => {
+      const y = f.top + i * rowH, tel = it.kind === 'tel';
+      const sc = tel ? Math.min(.3, (rowH - 30) / 420) : Math.min(.56, (rowH - 36) / 215), vh = (tel ? 420 : 215) * sc, vy = y + (rowH - vh) / 2;
+      const vis = tel ? simCard({ tel: it.tel, op: it.op, pfx: '0', hl: true }) : plate({ region: it.region || '01', num: it.num || '', ser: it.ser || '' });
+      s += `<rect x="${M + 6}" y="${R(vy + 10)}" width="${R(1000 * sc - 12)}" height="${R(vh)}" rx="14" fill="#000" opacity=".28" filter="url(#lsh)"/>`;
+      s += `<g transform="translate(${M} ${R(vy)}) scale(${sc})">${vis}</g>`;
+      const price = it.price || 'ЦЕНА ПО ЗАПРОСУ', small = !/\d/.test(price);
+      s += txt(price, 'bold', { x: W - M, y: y + rowH / 2 + (small ? 14 : 20), cap: small ? 30 : 46, anchor: 'end', fill: t.text, ls: 1, maxW: W - 2 * M - 1000 * sc - 40 });
+      if (i < chunk.length - 1) s += `<line x1="${M}" y1="${R(y + rowH)}" x2="${W - M}" y2="${R(y + rowH)}" stroke="${t.text}" stroke-width="2" opacity=".12"/>`;
+    });
+    if (opts.footer) s += txt(opts.footer.toUpperCase(), 'bold', { x: W / 2, y: H - 60, cap: 34, anchor: 'middle', fill: t.text, ls: 3, maxW: W - 2 * M });
+    pages.push({ svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`, W, H });
+  }
+  return pages;
+}
+
 // ---------- phone number: SIM card, unit 1000 x 420 ----------
 function parsePhone(str) {
   let toks = (str || '').replace(/[^\d+\s()-]/g, '').replace(/[()-]/g, ' ').trim().split(/\s+/).filter(Boolean);
@@ -739,6 +778,8 @@ function applyHash() {
 }
 const IN_APP = new URLSearchParams(location.hash.slice(1)).get('app') === '1';
 if (IN_APP) document.documentElement.classList.add('in-app');
+// the manager app (parent frame) calls these for bulk ads
+Object.assign(window, { data, fname, compose, composeList, toPng, save });
 applyHash(); window.addEventListener('hashchange', applyHash);
 $('brandLogo').innerHTML = LOGO;
 render();

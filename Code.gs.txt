@@ -231,8 +231,14 @@ function onUpdate(u) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const db = loadDb();
-    if (cmd === '/start' || cmd === '/menu') return send(chat, summaryText(db), openKb('📒 Открыть учёт'));
-    if (cmd === '/help') return send(chat, HELP);
+    if (cmd === '/start' || cmd === '/menu') { setCommands(); return send(chat, summaryText(db), openKb('📒 Открыть учёт')); }
+    if (cmd === '/help') { setCommands(); return send(chat, HELP); }
+    if (cmd === '/prays' || cmd === '/vse') {
+      const n = recs(db, 'items').filter(i => i.status === 'stock' || !i.status).length;
+      if (!n) return send(chat, 'В наличии пока нет номеров.');
+      return send(chat, '📣 <b>Реклама всех номеров без логотипа</b> (' + n + ' шт)\nНажмите кнопку: выберите прайс-лист или картинку на каждый номер — картинки придут сюда файлами.',
+        openKb('Сделать картинки', 'post=all'));
+    }
     if (cmd === '/sklad') {
       const st = recs(db, 'items').filter(i => i.status !== 'sold').sort((a, b) => num(b.price) - num(a.price));
       if (!st.length) return send(chat, 'Склад пуст. Добавьте номера в приложении.', openKb('📒 Открыть учёт'));
@@ -262,12 +268,18 @@ function onUpdate(u) {
     return send(chat, HELP);
   } finally { lock.releaseLock(); }
 }
-const HELP = '<b>Команды</b>\n/sklad — что в продаже\n/cena 777AAA 250000 — новая цена\n/prodal 777AAA 300к — отметить продажу\n/post 777AAA — картинка для Instagram\n/reklama 777AAA — картинка без нашего логотипа\n/otchet — деньги и прибыль\n/menu — открыть учёт\n\nНомер можно писать частью: 777, 777AAA, 0555777.';
+const HELP = '<b>Команды</b>\n/sklad — что в продаже\n/prays — реклама всех номеров без логотипа\n/cena 777AAA 250000 — новая цена\n/prodal 777AAA 300к — отметить продажу\n/post 777AAA — картинка для Instagram\n/reklama 777AAA — картинка без нашего логотипа\n/otchet — деньги и прибыль\n/menu — открыть учёт\n\nНомер можно писать частью: 777, 777AAA, 0555777.';
 function summaryText(db) { const t = totals(db); return '<b>AVTONOMERA.KG — учёт</b>\nВ продаже: ' + t.stock.length + ' шт на ' + fmt(t.stockPrice) + '\nВ номерах: ' + fmt(t.stockCost) + '\nКасса: ' + fmt(t.cash); }
 function reportText(db) {
   const mp = today().slice(0, 7), m = totals(db, mp), a = totals(db);
   return '<b>📊 Отчёт ' + today() + '</b>\n\n<b>Этот месяц</b>\nПродано: ' + m.soldN + ' шт\nВыручка: ' + fmt(m.revenue) + '\nПрибыль: ' + signed(m.profit) +
     '\n\n<b>Сейчас</b>\nВ продаже: ' + a.stock.length + ' шт\nВ номерах: ' + fmt(a.stockCost) + '\nПо цене продажи: ' + fmt(a.stockPrice) + '\nКасса: ' + fmt(a.cash) + '\nВложено своих: ' + fmt(a.inv) + '\nПрибыль за всё время: ' + signed(a.profit);
+}
+function setCommands() {
+  tg('setMyCommands', { commands: [
+    { command: 'menu', description: 'Открыть учёт' }, { command: 'sklad', description: 'Что в продаже' }, { command: 'prays', description: 'Реклама всех номеров без логотипа' },
+    { command: 'cena', description: 'Новая цена: /cena 777 250000' }, { command: 'prodal', description: 'Продажа: /prodal 777 300к' }, { command: 'post', description: 'Картинка: /post 777' },
+    { command: 'reklama', description: 'Без логотипа: /reklama 777' }, { command: 'otchet', description: 'Деньги и прибыль' }, { command: 'help', description: 'Помощь' }] });
 }
 function dailyReport() { if (!P.getProperty('BOT_TOKEN')) return; const db = loadDb(); owners().forEach(c => send(c, reportText(db))); }
 
@@ -290,6 +302,7 @@ function rememberUrl(u) {
   if (P.getProperty('BOT_TOKEN')) try { hookBot(); } catch (e) { console.error(e); }
 }
 function hookBot() {
+  setCommands();
   const polling = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pollUpdates');
   if (!polling) tg('setWebhook', { url: execUrl() + '?tg=' + tgSecret(), allowed_updates: ['message'] });
   tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Учёт', web_app: { url: appUrl() } } });
@@ -308,7 +321,8 @@ function menuBot() {
   P.setProperty('BOT_TOKEN', token);
   const wh = tg('setWebhook', { url: execUrl() + '?tg=' + tgSecret(), allowed_updates: ['message'], drop_pending_updates: true });
   if (!wh.ok) return ui.alert('Telegram не принял webhook: ' + (wh.description || ''));
-  tg('setMyCommands', { commands: [
+  setCommands();
+  if (0) tg('setMyCommands', { commands: [
     { command: 'menu', description: 'Открыть учёт' }, { command: 'sklad', description: 'Что в продаже' }, { command: 'cena', description: 'Новая цена: /cena 777 250000' },
     { command: 'prodal', description: 'Продажа: /prodal 777 300к' }, { command: 'post', description: 'Картинка: /post 777' }, { command: 'reklama', description: 'Без логотипа: /reklama 777' },
     { command: 'otchet', description: 'Деньги и прибыль' }, { command: 'help', description: 'Помощь' }] });
