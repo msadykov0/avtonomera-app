@@ -1,0 +1,341 @@
+/**
+ * AVTONOMERA.KG — облачный учёт в Google Таблице + Telegram-бот.
+ *
+ * Установка (один раз, подробно — в uchet/google/УСТАНОВКА.md):
+ *  1. Новая Google Таблица → Расширения → Apps Script → вставить этот файл целиком → Сохранить.
+ *  2. Развернуть → Новое развертывание → тип «Веб-приложение»: выполнять от «Меня», доступ «Все» → Развернуть → разрешить доступ.
+ *  3. Обновить таблицу → меню AVTONOMERA → «Подключить Telegram-бота» → вставить токен от @BotFather.
+ *  4. Меню AVTONOMERA → «Ключ и ссылки» — там ключ для приложения и код привязки Telegram.
+ *
+ * Данные: скрытый лист _db (источник правды) + листы «Склад», «Деньги», «Итоги» для просмотра.
+ * Правки делайте в приложении / боте — листы для просмотра перестраиваются сами.
+ */
+
+const APP_URL_DEFAULT = 'https://msadykov0.github.io/avtonomera-app/';
+const TZ = 'Asia/Bishkek';
+const COLS = ['items', 'tx', 'settings'];
+
+const SS = SpreadsheetApp.getActive();
+const P = PropertiesService.getScriptProperties();
+const rnd = n => Utilities.getUuid().replace(/-/g, '').slice(0, n);
+function prop(k, make) { let v = P.getProperty(k); if (!v && make) { v = make(); P.setProperty(k, v); } return v; }
+const apiKey = () => prop('API_KEY', () => rnd(24));
+const tgSecret = () => prop('TG_SECRET', () => rnd(24));
+const linkCode = () => prop('LINK_CODE', () => String(Math.floor(100000 + Math.random() * 900000)));
+const owners = () => (P.getProperty('OWNERS') || '').split(',').filter(String);
+const today = () => Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+
+// ======================= HTTP =======================
+function doGet() { return out({ ok: true, app: 'avtonomera' }); }
+
+function doPost(e) {
+  // Telegram webhook: URL carries a secret so nobody else can post updates
+  if (e.parameter && e.parameter.tg) {
+    if (e.parameter.tg === tgSecret()) handleUpdate(JSON.parse(e.postData.contents));
+    // HtmlService answers 200 directly (ContentService answers via a 302 redirect, which Telegram counts as an error)
+    return HtmlService.createHtmlOutput('ok');
+  }
+  let b; try { b = JSON.parse(e.postData.contents); } catch (_) { return out({ error: 'bad json' }); }
+  const who = auth(b);
+  if (!who) return out({ error: 'auth' });
+  if (b.url) rememberUrl(b.url);
+  if (b.action === 'ping') return out({ ok: true, app: 'avtonomera', auth: true, tg: !!P.getProperty('BOT_TOKEN') });
+  if (b.action === 'sync') return out(sync(b));
+  if (b.action === 'sendFile') return out(sendFile(b, who));
+  return out({ error: 'unknown action' });
+}
+
+// key from the app, or Telegram Mini App initData signed by our bot and coming from a linked owner
+function auth(b) {
+  if (b.key && b.key === apiKey()) return { kind: 'key' };
+  if (b.initData) { const u = checkInitData(b.initData); if (u && owners().includes(String(u.id))) return { kind: 'tg', id: u.id }; }
+  return null;
+}
+function checkInitData(initData) {
+  const token = P.getProperty('BOT_TOKEN'); if (!token) return null;
+  let hash = '', user = null, authDate = 0; const pairs = [];
+  initData.split('&').forEach(kv => {
+    const i = kv.indexOf('='), k = kv.slice(0, i), v = decodeURIComponent(kv.slice(i + 1));
+    if (k === 'hash') hash = v; else { pairs.push(k + '=' + v); if (k === 'user') user = JSON.parse(v); if (k === 'auth_date') authDate = +v; }
+  });
+  pairs.sort();
+  const secret = Utilities.computeHmacSha256Signature(token, 'WebAppData');
+  const sig = Utilities.computeHmacSha256Signature(Utilities.newBlob(pairs.join('\n')).getBytes(), secret);
+  const hex = sig.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join('');
+  if (hex !== hash) return null;
+  if (Date.now() / 1000 - authDate > 7 * 86400) return null;
+  return user;
+}
+
+// ======================= storage =======================
+function dbSheet() {
+  let sh = SS.getSheetByName('_db');
+  if (!sh) { sh = SS.insertSheet('_db'); sh.appendRow(['key', 'col', 'id', 'updatedAt', 'rev', 'json']); sh.hideSheet(); }
+  return sh;
+}
+function loadDb() {
+  const sh = dbSheet(), v = sh.getDataRange().getValues(), m = {};
+  for (let i = 1; i < v.length; i++) if (v[i][0]) m[v[i][0]] = { row: i + 1, updatedAt: +v[i][3] || 0, rev: +v[i][4] || 0, json: v[i][5] };
+  return { sh, m, rows: v.length };
+}
+const recs = (db, col) => Object.keys(db.m).filter(k => k.indexOf(col + ':') === 0).map(k => JSON.parse(db.m[k].json)).filter(r => !r.deleted);
+
+// merge newer records (last change wins); returns the db after the write
+function applyChanges(changes, db) {
+  db = db || loadDb();
+  let rev = +(P.getProperty('REV') || 0), changed = false;
+  const appends = [];
+  (changes || []).forEach(c => {
+    if (!c || COLS.indexOf(c.col) < 0 || typeof c.id !== 'string' || c.id.length > 80) return;
+    const key = c.col + ':' + c.id, cur = db.m[key], upd = +c.updatedAt || 0;
+    if (cur && upd <= cur.updatedAt) return;
+    rev++; changed = true;
+    const rec = Object.assign({}, c); delete rec._rev;
+    const json = JSON.stringify(rec), row = [key, c.col, c.id, upd, rev, json];
+    if (cur) { db.sh.getRange(cur.row, 1, 1, 6).setValues([row]); Object.assign(cur, { updatedAt: upd, rev, json }); }
+    else { appends.push(row); db.m[key] = { row: db.rows + appends.length, updatedAt: upd, rev, json }; }
+  });
+  if (appends.length) db.sh.getRange(db.rows + 1, 1, appends.length, 6).setValues(appends);
+  db.rows += appends.length;
+  if (changed) { P.setProperty('REV', String(rev)); try { rebuildViews(db); } catch (err) { console.error(err); } }
+  return db;
+}
+
+function sync(b) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const db = applyChanges(b.changes || []);
+    const since = +b.since || 0, changes = [];
+    Object.keys(db.m).forEach(k => { const r = db.m[k]; if (r.rev > since) { const o = JSON.parse(r.json); o._rev = r.rev; changes.push(o); } });
+    return { rev: +(P.getProperty('REV') || 0), changes };
+  } finally { lock.releaseLock(); }
+}
+
+// ======================= money math (same as the app) =======================
+const num = v => Number(String(v == null ? '' : v).replace(/[^\d-]/g, '')) || 0;
+const costOf = it => num(it.buyPrice) + (it.costs || []).reduce((a, c) => a + num(c.amount), 0);
+const fmt = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n));
+function phoneParts(s) {
+  let d = String(s || '').replace(/\D/g, '');
+  if (d.indexOf('996') === 0 && d.length >= 12) d = d.slice(3);
+  if (d.charAt(0) === '0' && d.length === 10) d = d.slice(1);
+  return { code: d.slice(0, 3), tail: (d.slice(3, 6) + ' ' + d.slice(6)).trim() };
+}
+const label = it => it.kind === 'tel' ? (p => '0' + p.code + ' ' + p.tail)(phoneParts(it.tel)) : [it.region || '01', it.num || '', it.ser || ''].join(' ').trim();
+function totals(db, monthPrefix) {
+  const its = recs(db, 'items'), tx = recs(db, 'tx'), sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+  const stock = its.filter(i => i.status !== 'sold');
+  const inv = sum(tx.filter(t => t.type === 'invest'), t => t.amount) - sum(tx.filter(t => t.type === 'withdraw'), t => t.amount);
+  const exAll = sum(tx.filter(t => t.type === 'expense'), t => t.amount);
+  const soldAll = its.filter(i => i.status === 'sold');
+  const cash = inv - sum(its, costOf) - exAll + sum(soldAll, i => num(i.soldPrice));
+  const per = monthPrefix ? soldAll.filter(i => String(i.soldDate || '').indexOf(monthPrefix) === 0) : soldAll;
+  const exPer = sum(tx.filter(t => t.type === 'expense' && (!monthPrefix || String(t.date || '').indexOf(monthPrefix) === 0)), t => t.amount);
+  return { stock, stockCost: sum(stock, costOf), stockPrice: sum(stock, i => num(i.price)), inv, cash,
+    soldN: per.length, revenue: sum(per, i => num(i.soldPrice)), profit: sum(per, i => num(i.soldPrice) - costOf(i)) - exPer };
+}
+
+// ======================= readable sheets =======================
+function rebuildViews(db) {
+  db = db || loadDb();
+  const its = recs(db, 'items'), tx = recs(db, 'tx');
+  const ST = { stock: 'В наличии', reserved: 'Бронь', sold: 'Продан' };
+  const view = (name, head, rows) => {
+    let sh = SS.getSheetByName(name); if (!sh) sh = SS.insertSheet(name);
+    sh.clearContents();
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#1F2329').setFontColor('#ffffff');
+    if (rows.length) sh.getRange(2, 1, rows.length, head.length).setValues(rows);
+    sh.setFrozenRows(1);
+  };
+  view('Склад', ['Номер', 'Тип', 'Статус', 'Купил', 'Доп. расходы', 'Цена продажи', 'Продал за', 'Прибыль', 'Дата покупки', 'Дата продажи', 'Покупатель', 'Заметка'],
+    its.sort((a, b) => (a.status === 'sold') - (b.status === 'sold') || String(b.buyDate).localeCompare(String(a.buyDate)))
+      .map(i => [label(i), i.kind === 'tel' ? 'Телефон' : 'Авто', ST[i.status] || 'В наличии', num(i.buyPrice), costOf(i) - num(i.buyPrice), num(i.price),
+        i.status === 'sold' ? num(i.soldPrice) : '', i.status === 'sold' ? num(i.soldPrice) - costOf(i) : '', i.buyDate || '', i.soldDate || '', i.soldTo || '', i.note || '']));
+  const TN = { invest: 'Вложил', withdraw: 'Забрал', expense: 'Расход' };
+  view('Деньги', ['Дата', 'Что', 'Сумма', 'Комментарий'], tx.sort((a, b) => String(b.date).localeCompare(String(a.date))).map(t => [t.date || '', TN[t.type] || t.type, (t.type === 'invest' ? 1 : -1) * t.amount, t.note || '']));
+  const all = totals(db), m = totals(db, today().slice(0, 7));
+  view('Итоги', ['Показатель', 'Сумма'], [
+    ['Вложено своих', all.inv], ['Деньги в номерах (себестоимость)', all.stockCost], ['Номеров в продаже', all.stock.length], ['По цене продажи', all.stockPrice],
+    ['Свободные деньги (касса)', all.cash], ['Выручка за всё время', all.revenue], ['Прибыль за всё время', all.profit],
+    ['Продано в этом месяце', m.soldN], ['Прибыль в этом месяце', m.profit], ['Обновлено', Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm')]]);
+}
+
+// ======================= Telegram =======================
+function tg(method, payload) {
+  const r = UrlFetchApp.fetch('https://api.telegram.org/bot' + P.getProperty('BOT_TOKEN') + '/' + method,
+    { method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true });
+  return JSON.parse(r.getContentText());
+}
+const send = (chat, text, extra) => tg('sendMessage', Object.assign({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }, extra || {}));
+const h = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function appUrl(extra) { return (P.getProperty('APP_URL') || APP_URL_DEFAULT) + '?api=' + encodeURIComponent(execUrl()) + (extra ? '&' + extra : ''); }
+const openKb = (text, extra) => ({ reply_markup: { inline_keyboard: [[{ text, web_app: { url: appUrl(extra) } }]] } });
+
+function sendFile(b, who) {
+  const blob = Utilities.newBlob(Utilities.base64Decode(b.b64), b.mime || 'image/png', b.name || 'avtonomera.png');
+  const chats = who.kind === 'tg' ? [who.id] : owners();
+  if (!chats.length) return { error: 'нет привязанного Telegram' };
+  chats.forEach(c => UrlFetchApp.fetch('https://api.telegram.org/bot' + P.getProperty('BOT_TOKEN') + '/sendDocument',
+    { method: 'post', payload: { chat_id: String(c), document: blob, caption: b.caption || '' }, muteHttpExceptions: true }));
+  return { ok: true };
+}
+
+const money = v => { const m = String(v || '').toLowerCase().replace(/\s/g, '').match(/^(\d+(?:[.,]\d+)?)(к|k|тыс)?$/); return m ? Math.round(parseFloat(m[1].replace(',', '.')) * (m[2] ? 1000 : 1)) : 0; };
+function findItems(db, q) {
+  const s = String(q || '').toUpperCase().replace(/[^0-9A-ZА-Я]/g, '');
+  if (!s) return [];
+  return recs(db, 'items').filter(i => {
+    const hay = i.kind === 'tel' ? String(i.tel || '').replace(/\D/g, '') + '0' + phoneParts(i.tel).code + phoneParts(i.tel).tail.replace(/\s/g, '')
+      : [(i.num || '') + (i.ser || ''), (i.region || '') + (i.num || '') + (i.ser || ''), i.num || ''].join('|').toUpperCase();
+    return hay.indexOf(s) >= 0;
+  });
+}
+function pickOne(db, chat, q, cmd) {
+  let f = findItems(db, q).filter(i => cmd === 'post' || i.status !== 'sold');
+  // an exact match wins over partial ones: "777" → car 777 rather than phone 0555 777 777
+  const k = String(q || '').toUpperCase().replace(/[^0-9A-ZА-Я]/g, '');
+  const exact = f.filter(i => i.kind === 'tel' ? String(i.tel || '').replace(/\D/g, '').slice(-9) === k.slice(-9) && k.length >= 9
+    : [i.num, (i.num || '') + (i.ser || ''), (i.region || '') + (i.num || '') + (i.ser || '')].map(x => String(x || '').toUpperCase()).indexOf(k) >= 0);
+  if (exact.length) f = exact;
+  if (!f.length) { send(chat, 'Не нашёл номер «' + h(q) + '». Посмотрите /sklad'); return null; }
+  if (f.length > 1) { send(chat, 'Нашлось несколько, уточните:\n' + f.slice(0, 15).map(i => '• ' + h(label(i))).join('\n')); return null; }
+  return f[0];
+}
+function saveItem(db, it) { it.updatedAt = Date.now(); applyChanges([Object.assign({}, it, { col: 'items' })], db); }
+
+// Telegram may deliver the same update twice — handle each update_id once
+function handleUpdate(u) {
+  const c = CacheService.getScriptCache(), k = 'u' + u.update_id;
+  if (c.get(k)) return; c.put(k, '1', 21600);
+  try { onUpdate(u); } catch (err) { console.error(err); }
+}
+// fallback when the webhook does not work: poll Telegram every minute
+function pollUpdates() {
+  if (!P.getProperty('BOT_TOKEN')) return;
+  const off = +(P.getProperty('TG_OFFSET') || 0);
+  const r = tg('getUpdates', { offset: off, timeout: 0, allowed_updates: ['message'] });
+  (r.result || []).forEach(u => { P.setProperty('TG_OFFSET', String(u.update_id + 1)); handleUpdate(u); });
+}
+function onUpdate(u) {
+  const m = u.message; if (!m || !m.text) return;
+  const chat = m.chat.id, from = String(m.from.id), parts = m.text.trim().split(/\s+/), cmd = parts[0].split('@')[0].toLowerCase(), args = parts.slice(1);
+  if (owners().indexOf(from) < 0) {
+    if (cmd === '/link' && args[0] && args[0] === P.getProperty('LINK_CODE')) {
+      P.setProperty('OWNERS', owners().concat(from).join(',')); P.deleteProperty('LINK_CODE');
+      return send(chat, '✅ Telegram привязан к учёту AVTONOMERA.KG.\nНажмите кнопку «Учёт» внизу или /help', openKb('Открыть учёт'));
+    }
+    return send(chat, 'Это закрытый бот учёта AVTONOMERA.KG.\nЧтобы привязать свой Telegram, отправьте <code>/link КОД</code>.\nКод: Google Таблица → меню AVTONOMERA → «Ключ и ссылки».');
+  }
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const db = loadDb();
+    if (cmd === '/start' || cmd === '/menu') return send(chat, summaryText(db), openKb('📒 Открыть учёт'));
+    if (cmd === '/help') return send(chat, HELP);
+    if (cmd === '/sklad') {
+      const st = recs(db, 'items').filter(i => i.status !== 'sold').sort((a, b) => num(b.price) - num(a.price));
+      if (!st.length) return send(chat, 'Склад пуст. Добавьте номера в приложении.', openKb('📒 Открыть учёт'));
+      const lines = st.slice(0, 60).map(i => (i.status === 'reserved' ? '🟡 ' : '🟢 ') + '<b>' + h(label(i)) + '</b> — ' + (num(i.price) ? fmt(i.price) : 'без цены') + ' (купил ' + fmt(costOf(i)) + ')');
+      return send(chat, '<b>В продаже: ' + st.length + '</b>\n' + lines.join('\n') + (st.length > 60 ? '\n…и ещё ' + (st.length - 60) : ''));
+    }
+    if (cmd === '/otchet') return send(chat, reportText(db));
+    if (cmd === '/cena' || cmd === '/prodal') {
+      const sum = money(args[args.length - 1]), q = args.slice(0, -1).join('');
+      if (!q || !sum) return send(chat, cmd === '/cena' ? 'Пример: <code>/cena 777AAA 250000</code>' : 'Пример: <code>/prodal 777AAA 300000</code> (можно 300к)');
+      const it = pickOne(db, chat, q, cmd); if (!it) return;
+      if (cmd === '/cena') {
+        it.prices = (it.prices || []).concat([{ date: today(), price: sum }]); it.price = sum; saveItem(db, it);
+        return send(chat, '💰 <b>' + h(label(it)) + '</b>: новая цена ' + fmt(sum) + '\nМаржа ' + signed(sum - costOf(it)));
+      }
+      Object.assign(it, { status: 'sold', soldPrice: sum, soldDate: today(), soldTo: '' }); saveItem(db, it);
+      return send(chat, '✅ Продано: <b>' + h(label(it)) + '</b> за ' + fmt(sum) + '\nПрибыль ' + signed(sum - costOf(it)));
+    }
+    if (cmd === '/post' || cmd === '/reklama') {
+      const ad = cmd === '/reklama' || /^(реклама|reklama|ad)$/i.test(args[args.length - 1] || '');
+      const q = args.filter(a => !/^(реклама|reklama|ad)$/i.test(a)).join('');
+      if (!q) return send(chat, 'Пример: <code>/post 777AAA</code> или <code>/reklama 777AAA</code> (без нашего логотипа)');
+      const it = pickOne(db, chat, q, 'post'); if (!it) return;
+      return send(chat, (ad ? '📣 Реклама без логотипа: ' : '📸 Пост: ') + '<b>' + h(label(it)) + '</b>\nНажмите кнопку — картинка придёт сюда файлом в полном качестве.',
+        openKb('Получить картинку', 'post=' + encodeURIComponent(it.id) + '&mode=' + (ad ? 'ad' : 'post')));
+    }
+    return send(chat, HELP);
+  } finally { lock.releaseLock(); }
+}
+const HELP = '<b>Команды</b>\n/sklad — что в продаже\n/cena 777AAA 250000 — новая цена\n/prodal 777AAA 300к — отметить продажу\n/post 777AAA — картинка для Instagram\n/reklama 777AAA — картинка без нашего логотипа\n/otchet — деньги и прибыль\n/menu — открыть учёт\n\nНомер можно писать частью: 777, 777AAA, 0555777.';
+function summaryText(db) { const t = totals(db); return '<b>AVTONOMERA.KG — учёт</b>\nВ продаже: ' + t.stock.length + ' шт на ' + fmt(t.stockPrice) + '\nВ номерах: ' + fmt(t.stockCost) + '\nКасса: ' + fmt(t.cash); }
+function reportText(db) {
+  const mp = today().slice(0, 7), m = totals(db, mp), a = totals(db);
+  return '<b>📊 Отчёт ' + today() + '</b>\n\n<b>Этот месяц</b>\nПродано: ' + m.soldN + ' шт\nВыручка: ' + fmt(m.revenue) + '\nПрибыль: ' + signed(m.profit) +
+    '\n\n<b>Сейчас</b>\nВ продаже: ' + a.stock.length + ' шт\nВ номерах: ' + fmt(a.stockCost) + '\nПо цене продажи: ' + fmt(a.stockPrice) + '\nКасса: ' + fmt(a.cash) + '\nВложено своих: ' + fmt(a.inv) + '\nПрибыль за всё время: ' + signed(a.profit);
+}
+function dailyReport() { if (!P.getProperty('BOT_TOKEN')) return; const db = loadDb(); owners().forEach(c => send(c, reportText(db))); }
+
+// ======================= menu in the sheet =======================
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('AVTONOMERA')
+    .addItem('Подключить Telegram-бота', 'menuBot')
+    .addItem('Ключ и ссылки', 'showInfo')
+    .addItem('Проверить бота', 'checkBot')
+    .addItem('Обновить листы', 'rebuildViews')
+    .addToUi();
+}
+// ScriptApp.getService().getUrl() may give the "Head" (test) address, which strangers and Telegram cannot reach.
+// The app sends the real /exec address it connected with; we keep it and point the bot at it.
+const EXEC_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+function execUrl() { const u = P.getProperty('EXEC_URL'); if (u) return u; try { return ScriptApp.getService().getUrl(); } catch (e) { return ''; } }
+function rememberUrl(u) {
+  if (!EXEC_RE.test(u) || u === P.getProperty('EXEC_URL')) return;
+  P.setProperty('EXEC_URL', u);
+  if (P.getProperty('BOT_TOKEN')) try { hookBot(); } catch (e) { console.error(e); }
+}
+function hookBot() {
+  const polling = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pollUpdates');
+  if (!polling) tg('setWebhook', { url: execUrl() + '?tg=' + tgSecret(), allowed_updates: ['message'] });
+  tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Учёт', web_app: { url: appUrl() } } });
+}
+function menuBot() {
+  const ui = SpreadsheetApp.getUi();
+  if (!P.getProperty('EXEC_URL')) {
+    const u = ui.prompt('Ссылка веб-приложения', 'Вставьте ссылку из «Развернуть → Управление развертываниями» (оканчивается на /exec):', ui.ButtonSet.OK_CANCEL);
+    if (u.getSelectedButton() !== ui.Button.OK) return;
+    if (!EXEC_RE.test(u.getResponseText().trim())) return ui.alert('Нужна ссылка вида https://script.google.com/macros/s/…/exec');
+    P.setProperty('EXEC_URL', u.getResponseText().trim());
+  }
+  const r = ui.prompt('Telegram-бот', 'Вставьте токен бота от @BotFather (вида 123456:ABC…):', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const token = r.getResponseText().trim(); if (!/^\d+:[\w-]{30,}$/.test(token)) return ui.alert('Это не похоже на токен бота.');
+  P.setProperty('BOT_TOKEN', token);
+  const wh = tg('setWebhook', { url: execUrl() + '?tg=' + tgSecret(), allowed_updates: ['message'], drop_pending_updates: true });
+  if (!wh.ok) return ui.alert('Telegram не принял webhook: ' + (wh.description || ''));
+  tg('setMyCommands', { commands: [
+    { command: 'menu', description: 'Открыть учёт' }, { command: 'sklad', description: 'Что в продаже' }, { command: 'cena', description: 'Новая цена: /cena 777 250000' },
+    { command: 'prodal', description: 'Продажа: /prodal 777 300к' }, { command: 'post', description: 'Картинка: /post 777' }, { command: 'reklama', description: 'Без логотипа: /reklama 777' },
+    { command: 'otchet', description: 'Деньги и прибыль' }, { command: 'help', description: 'Помощь' }] });
+  tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Учёт', web_app: { url: appUrl() } } });
+  ScriptApp.getProjectTriggers().filter(t => ['dailyReport', 'pollUpdates'].includes(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('dailyReport').timeBased().atHour(9).everyDays(1).inTimezone(TZ).create();
+  const me = tg('getMe', {});
+  ui.alert('Бот подключён ✓', 'Откройте @' + (me.result ? me.result.username : 'вашего бота') + ' в Telegram и отправьте:\n\n/link ' + linkCode() + '\n\nКаждое утро в 9:00 бот будет присылать отчёт.', ui.ButtonSet.OK);
+}
+function checkBot() {
+  const ui = SpreadsheetApp.getUi();
+  if (!P.getProperty('BOT_TOKEN')) return ui.alert('Бот ещё не подключён.');
+  const polling = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pollUpdates');
+  const w = tg('getWebhookInfo', {}).result || {};
+  const err = w.last_error_message || '';
+  if (polling) return ui.alert('Бот работает в режиме опроса (ответ до 1 минуты).');
+  if (!err) return ui.alert('Бот работает ✓ (мгновенные ответы). Ожидают: ' + (w.pending_update_count || 0));
+  const r = ui.alert('Telegram сообщает об ошибке: ' + err + '\n\nПереключить бота на надёжный режим опроса? (ответ приходит в течение минуты)', ui.ButtonSet.YES_NO);
+  if (r !== ui.Button.YES) return;
+  tg('deleteWebhook', { drop_pending_updates: false });
+  ScriptApp.newTrigger('pollUpdates').timeBased().everyMinutes(1).create();
+  ui.alert('Готово: бот переключён на опрос.');
+}
+function showInfo() {
+  rebuildViews();
+  SpreadsheetApp.getUi().alert('AVTONOMERA — ключ и ссылки',
+    'Ссылка для приложения (Google Script):\n' + (P.getProperty('EXEC_URL') || 'возьмите в «Развернуть → Управление развертываниями» (оканчивается на /exec)') + '\n\nКлюч доступа:\n' + apiKey() +
+    '\n\nКод привязки Telegram: /link ' + linkCode() + '\n\nПриложение: ' + appUrl() +
+    '\n\nНикому не отправляйте ключ — с ним можно менять ваш учёт.', SpreadsheetApp.getUi().ButtonSet.OK);
+}

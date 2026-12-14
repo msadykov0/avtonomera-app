@@ -303,7 +303,7 @@ async function cloud(action, extra, ms) {
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms || 30000);
   try {
     const r = await fetch(S.cloud.url, { method: 'POST', redirect: 'follow', signal: ctl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(Object.assign({ action, key: S.cloud.key || '', initData: TGD }, extra || {})) });
+      body: JSON.stringify(Object.assign({ action, key: S.cloud.key || '', initData: TGD, url: S.cloud.url }, extra || {})) });
     const j = await r.json(); if (j.error === 'auth') { const e = new Error('auth'); e.auth = 1; throw e; } if (j.error) throw new Error(j.error); return j;
   } finally { clearTimeout(to); }
 }
@@ -614,10 +614,11 @@ $('connBtn').onclick = async () => {
 };
 $('cBtn').onclick = async () => {
   const url = $('cUrl').value.trim(), key = $('cKey').value.trim();
-  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { $('cMsg').textContent = 'Ссылка должна начинаться с https://script.google.com/'; return; }
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) { $('cMsg').textContent = /\/dev$/.test(url) ? 'Это тестовая ссылка (/dev). Нужна ссылка, которая оканчивается на /exec: Развернуть → Управление развертываниями.' : 'Нужна ссылка вида https://script.google.com/macros/s/…/exec (Развернуть → Управление развертываниями).'; return; }
+  if (S.cloud.url && S.cloud.url !== url) S.cloud.key = '';
   const old = { ...S.cloud }; S.cloud = { url, key }; $('cMsg').textContent = 'Проверяю…';
   try { await cloud('ping'); S.rev = 0; markAllDirty(); persist(); $('cMsg').textContent = 'Облако подключено ✓ Данные загружаются в таблицу.'; sync(true); loadSettings(); }
-  catch (e) { S.cloud = old; $('cMsg').textContent = e.auth ? 'Таблица найдена, но ключ неверный.' : 'Не удалось подключиться: проверьте ссылку и интернет. (' + e.message + ')'; }
+  catch (e) { S.cloud = old; $('cMsg').textContent = e.auth ? 'Таблица найдена, но ключ неверный.' : 'Google не ответил по этой ссылке. Скорее всего это не та ссылка: откройте Apps Script → Развернуть → Управление развертываниями и скопируйте «URL веб-приложения» (оканчивается на /exec).'; }
 };
 $('cOff').onclick = () => { if (!confirmBox('Отключить облако на этом устройстве? Данные останутся здесь.')) return; S.cloud = { url: '', key: '' }; S.rev = 0; markAllDirty(); persist(); loadSettings(); sync(); };
 function download(name, text, mime) {
