@@ -384,7 +384,8 @@ async function cloud(action, extra, ms) {
 }
 // the PC program keeps the working cloud link: take it if ours differs (old link, other key). true = changed
 function adoptPcCloud() {
-  return fetch('/api/info', { cache: 'no-store' }).then(r => r.json()).then(i => {
+  const pc = isLocalSrv ? '' : 'http://127.0.0.1:7777';
+  return fetch(pc + '/api/info', { cache: 'no-store', targetAddressSpace: 'local' }).then(r => r.json()).then(i => {
     if (!i.cloud || !i.cloud.url || (i.cloud.url === S.cloud.url && i.cloud.key === S.cloud.key)) return false;
     S.cloud = { url: i.cloud.url, key: i.cloud.key }; S.rev = 0; S.cloudErr = ''; markAllDirty(); persist(); return true;
   }).catch(() => false);
@@ -433,7 +434,7 @@ async function sync(manual) {
     if (manual) toast('Данные обновлены');
     if (pendingPost) runPendingPost();
   } catch (e) {
-    if (base === 'cloud' && isLocalSrv && !inTg && !sync.retried && await adoptPcCloud()) { sync.retried = 1; syncing = false; setTimeout(() => sync(manual).finally(() => { sync.retried = 0; }), 0); return; }
+    if (base === 'cloud' && !inTg && !sync.retried && await adoptPcCloud()) { sync.retried = 1; syncing = false; setTimeout(() => sync(manual).finally(() => { sync.retried = 0; }), 0); return; }
     const n = Object.keys(S.dirty).length, why = String(e && e.message || e);
     console.warn('sync failed:', why);
     S.cloudErr = base === 'cloud' ? (navigator.onLine === false ? 'Нет интернета' : /fetch|network|abort/i.test(why) ? 'Облако не отвечает — ссылка неверная или устарела (…' + S.cloud.url.slice(-14) + ')' : 'Ошибка облака: ' + why) : '';
@@ -442,7 +443,7 @@ async function sync(manual) {
     if (manual) toast('Компьютер недоступен — данные сохранены здесь');
   } finally { syncing = false; }
 }
-$('sync').onclick = () => sync(true);
+$('sync').onclick = () => { if (S.cloudErr && cloudOn() && !syncing) { show('settings'); $('cUrl') && $('cUrl').focus(); } sync(true); };
 setInterval(() => { if (!document.hidden) sync(); }, cloudOn() ? 45000 : 20000);
 addEventListener('online', () => sync()); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 
@@ -813,7 +814,7 @@ if (inTg) {
   document.head.appendChild(sc);
 }
 renderAll();
-if (isLocalSrv && !inTg) adoptPcCloud().finally(() => sync());
+if (!inTg && (isLocalSrv || /github\.io$/.test(location.hostname))) adoptPcCloud().finally(() => sync());
 else sync();
 if (pendingPost && (S.items[pendingPost] || pendingPost === 'all')) runPendingPost();
 }
