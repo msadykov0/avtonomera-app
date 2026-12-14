@@ -382,6 +382,13 @@ async function cloud(action, extra, ms) {
     const j = await r.json(); if (j.error === 'auth') { const e = new Error('auth'); e.auth = 1; throw e; } if (j.error) throw new Error(j.error); return j;
   } finally { clearTimeout(to); }
 }
+// the PC program keeps the working cloud link: take it if ours differs (old link, other key). true = changed
+function adoptPcCloud() {
+  return fetch('/api/info', { cache: 'no-store' }).then(r => r.json()).then(i => {
+    if (!i.cloud || !i.cloud.url || (i.cloud.url === S.cloud.url && i.cloud.key === S.cloud.key)) return false;
+    S.cloud = { url: i.cloud.url, key: i.cloud.key }; S.rev = 0; S.cloudErr = ''; markAllDirty(); persist(); return true;
+  }).catch(() => false);
+}
 function markAllDirty() { for (const c of ['items', 'tx', 'settings']) for (const id in S[c]) S.dirty[c + ':' + id] = S[c][id].updatedAt || 1; }
 if (S.markAll) { markAllDirty(); delete S.markAll; }
 function apiBase() {
@@ -426,8 +433,10 @@ async function sync(manual) {
     if (manual) toast('Данные обновлены');
     if (pendingPost) runPendingPost();
   } catch (e) {
-    const n = Object.keys(S.dirty).length;
-    S.cloudErr = base === 'cloud' ? (navigator.onLine === false ? 'Нет интернета' : 'Облако не отвечает — проверьте ссылку в Настройках') : '';
+    if (base === 'cloud' && isLocalSrv && !inTg && !sync.retried && await adoptPcCloud()) { sync.retried = 1; syncing = false; setTimeout(() => sync(manual).finally(() => { sync.retried = 0; }), 0); return; }
+    const n = Object.keys(S.dirty).length, why = String(e && e.message || e);
+    console.warn('sync failed:', why);
+    S.cloudErr = base === 'cloud' ? (navigator.onLine === false ? 'Нет интернета' : /fetch|network|abort/i.test(why) ? 'Облако не отвечает — ссылка неверная или устарела (…' + S.cloud.url.slice(-14) + ')' : 'Ошибка облака: ' + why) : '';
     setSync('err', (base === 'cloud' ? (navigator.onLine === false ? 'Нет интернета' : 'Облако не отвечает') : 'Нет связи с компьютером') + (n ? ` · ${n} ждут` : ''));
     if (!$('v-settings').hidden) cloudStatus();
     if (manual) toast('Компьютер недоступен — данные сохранены здесь');
@@ -804,9 +813,7 @@ if (inTg) {
   document.head.appendChild(sc);
 }
 renderAll();
-if (isLocalSrv && !inTg) fetch('/api/info').then(r => r.json()).then(i => {
-  if (i.cloud && i.cloud.url && (i.cloud.url !== S.cloud.url || i.cloud.key !== S.cloud.key)) { S.cloud = { url: i.cloud.url, key: i.cloud.key }; S.rev = 0; S.cloudErr = ''; markAllDirty(); persist(); }
-}).catch(() => {}).finally(() => sync());
+if (isLocalSrv && !inTg) adoptPcCloud().finally(() => sync());
 else sync();
 if (pendingPost && (S.items[pendingPost] || pendingPost === 'all')) runPendingPost();
 }
