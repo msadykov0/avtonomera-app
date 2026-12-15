@@ -365,7 +365,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + Strin
 const num = v => Number(String(v ?? '').replace(/[^\d-]/g, '')) || 0;
 const fmt = n => (Math.round(n) || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
 const isHttp = location.protocol.startsWith('http');
-const STUDIO_V = 'mxp2dx07';   // bump on studio changes so browsers don't keep an old cached studio
+const STUDIO_V = 'mxp2iwm3';   // bump on studio changes so browsers don't keep an old cached studio
 const isPcHost = isHttp && ['localhost', '127.0.0.1'].includes(location.hostname);
 const QS = new URLSearchParams(location.search);
 const TGD = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || '';   // Telegram Mini App sign-in data
@@ -757,7 +757,7 @@ async function bulkPreview() {
   $('bHead').textContent = our ? 'Все номера с вашим логотипом AVTONOMERA.KG и контактом — для вашего Instagram и статуса.' : 'Без нашего логотипа и контакта — чтобы другие продавцы могли выставлять ваши номера у себя.';
   $('bFooterL').textContent = our ? 'Контакт внизу (по умолчанию ваш номер)' : 'Подпись внизу (необязательно)'; $('bFooter').placeholder = our ? ST().handle : 'например: ЗВОНИТЕ +996 …';
   const n = bulkItems().length;
-  $('bModeHint').textContent = mode === 'list' ? 'Все номера с ценами на одной картинке (до 10 шт.; если больше — несколько страниц).' : 'Отдельная картинка для каждого номера — удобно выкладывать каруселью.';
+  $('bModeHint').textContent = mode === 'list' ? 'Все номера с ценами на одной картинке, в две колонки (пост — до 14 шт., сторис — до 22; больше — несколько страниц).' : 'Отдельная картинка для каждого номера — удобно выкладывать каруселью.';
   if (!n) { $('bPrev').removeAttribute('src'); $('bInfo').textContent = 'Нет номеров в наличии'; $('bGo').disabled = true; return; }
   $('bGo').disabled = false;
   const r = await bulkRender(true), first = r.out[0];

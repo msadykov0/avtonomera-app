@@ -556,17 +556,21 @@ function plateOnly(d) {
 
 // ---------- price list: many numbers on one picture, no logo, no contact ----------
 // items: [{ kind, region, num, ser, tel, op, price }]; returns pages [{ svg, W, H }]
-const LIST_FMT = { post: { H: 1350, rows: 6, max: 10, top: 300 }, square: { H: 1080, rows: 5, max: 8, top: 250 }, story: { H: 1920, rows: 9, max: 15, top: 400 } };
+const LIST_FMT = { post: { H: 1350, rows: 6, max: 14, top: 300 }, square: { H: 1080, rows: 5, max: 10, top: 250 }, story: { H: 1920, rows: 9, max: 22, top: 400 } };
 function composeList(items, fmtKey = 'post', themeKey = 'light', opts = {}) {
   const f0 = LIST_FMT[fmtKey] || LIST_FMT.post, t = THEMES[themeKey] || THEMES.light, W = 1080, H = f0.H, M = 70;
   // fit everything on one picture when it is still readable, else pages of f.max
-  const f = { ...f0, rows: items.length <= f0.rows ? f0.rows : Math.ceil(items.length / Math.ceil(items.length / f0.max)) };
-  const rowH = Math.min(165, (H - f.top - 110) / f.rows), pages = [];
+  // few numbers: one column, plate left + price right. More: two columns (plate with price under it), balanced pages
+  const cols = items.length <= f0.rows ? 1 : 2;
+  const per = cols === 1 ? f0.rows : Math.ceil(items.length / Math.ceil(items.length / f0.max));
+  const tight = cols === 2 && f0.H < 1500;   // post/square: smaller headline so the plates get the room
+  const f = { ...f0, rows: cols === 1 ? f0.rows : Math.ceil(per / 2), top: tight ? 228 : f0.top };
+  const rowH = Math.min(cols === 1 ? 165 : 240, (H - f.top - 110) / f.rows), pages = [];
   const hasCar = items.some(i => i.kind !== 'tel'), hasTel = items.some(i => i.kind === 'tel');
   const sub = hasCar && hasTel ? 'АВТОНОМЕРА  ·  НОМЕРА ТЕЛЕФОНОВ' : hasTel ? 'КРАСИВЫЕ НОМЕРА ТЕЛЕФОНОВ' : 'КРАСИВЫЕ АВТОНОМЕРА KG';
-  const total = Math.max(1, Math.ceil(items.length / f.rows));
+  const total = Math.max(1, Math.ceil(items.length / per));
   for (let p = 0; p < total; p++) {
-    const chunk = items.slice(p * f.rows, (p + 1) * f.rows);
+    const chunk = items.slice(p * per, (p + 1) * per);
     let s = `<defs><pattern id="lgrid" width="54" height="54" patternUnits="userSpaceOnUse"><path d="M54 0H0V54" fill="none" stroke="${C.ink}" stroke-width="1" opacity=".07"/></pattern>
       <pattern id="ldots" width="34" height="34" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="2" fill="#fff" opacity=".07"/></pattern>
       <radialGradient id="ldk" cx=".5" cy=".3" r=".9"><stop offset="0" stop-color="#262C35"/><stop offset=".65" stop-color="#15181D"/><stop offset="1" stop-color="#0E1013"/></radialGradient>
@@ -574,12 +578,23 @@ function composeList(items, fmtKey = 'post', themeKey = 'light', opts = {}) {
     s += t.bg === 'dark' ? `<rect width="${W}" height="${H}" fill="url(#ldk)"/><rect width="${W}" height="${H}" fill="url(#ldots)"/>`
       : t.bg === 'red' ? `<rect width="${W}" height="${H}" fill="${C.red}"/><rect width="${W}" height="${H}" fill="url(#ldots)"/>`
       : `<rect width="${W}" height="${H}" fill="${t.bg}"/><rect width="${W}" height="${H}" fill="url(#lgrid)"/>`;
-    const ty = f.top - 175;
-    s += txt(opts.title || 'НОМЕРА', 'bold', { x: M, y: ty, cap: 92, fill: t.text, ls: 2, maxW: W - 2 * M });
-    s += txt(opts.title2 || 'В ПРОДАЖЕ', 'bold', { x: M, y: ty + 108, cap: 92, fill: t.accent, ls: 2, maxW: W - 2 * M });
-    s += txt(sub, 'bold', { x: M, y: ty + 160, cap: 26, fill: t.sub, ls: 4, maxW: W - 2 * M });
-    if (total > 1) s += txt(`${p + 1}/${total}`, 'bold', { x: W - M, y: ty, cap: 40, anchor: 'end', fill: t.sub, ls: 2 });
-    chunk.forEach((it, i) => {
+    const ty = tight ? 104 : f.top - 175, hc = tight ? 62 : 92, hg = tight ? 74 : 108;
+    s += txt(opts.title || 'НОМЕРА', 'bold', { x: M, y: ty, cap: hc, fill: t.text, ls: 2, maxW: W - 2 * M });
+    s += txt(opts.title2 || 'В ПРОДАЖЕ', 'bold', { x: M, y: ty + hg, cap: hc, fill: t.accent, ls: 2, maxW: W - 2 * M });
+    s += txt(sub, 'bold', { x: tight ? W - M : M, y: tight ? ty + hg : ty + 160, cap: tight ? 22 : 26, anchor: tight ? 'end' : 'start', fill: t.sub, ls: 4, maxW: W - 2 * M });
+    if (total > 1) s += txt(`${p + 1}/${total}`, 'bold', { x: W - M, y: ty, cap: tight ? 34 : 40, anchor: 'end', fill: t.sub, ls: 2 });
+    if (cols === 2) chunk.forEach((it, i) => {
+      const r = Math.floor(i / 2), c = i % 2, gap = 50, cw = (W - 2 * M - gap) / 2, x0 = i === chunk.length - 1 && chunk.length % 2 ? M + (W - 2 * M - cw) / 2 : M + c * (cw + gap), y = f.top + r * rowH, tel = it.kind === 'tel';
+      const priceH = 50, sc = Math.min(cw / 1000, (rowH - priceH - 8) / (tel ? 420 : 215)), vw = 1000 * sc, vh = (tel ? 420 : 215) * sc;
+      const vx = x0 + (cw - vw) / 2, vy = y + Math.max(4, (rowH - priceH - vh) / 2);
+      const vis = tel ? simCard({ tel: it.tel, op: it.op, pfx: '0', hl: true }) : plate({ region: it.region || '01', num: it.num || '', ser: it.ser || '' });
+      s += `<rect x="${R(vx + 6)}" y="${R(vy + 8)}" width="${R(vw - 12)}" height="${R(vh)}" rx="12" fill="#000" opacity=".28" filter="url(#lsh)"/>`;
+      s += `<g transform="translate(${R(vx)} ${R(vy)}) scale(${sc.toFixed(4)})">${vis}</g>`;
+      const price = it.price || 'ЦЕНА ПО ЗАПРОСУ', small = !/\d/.test(price);
+      s += txt(price, 'bold', { x: x0 + cw / 2, y: vy + vh + (small ? 38 : 44), cap: small ? 24 : 34, anchor: 'middle', fill: t.text, ls: 1, maxW: cw });
+      if (r < Math.ceil(chunk.length / 2) - 1 && c === 0) s += `<line x1="${M}" y1="${R(y + rowH)}" x2="${W - M}" y2="${R(y + rowH)}" stroke="${t.text}" stroke-width="2" opacity=".1"/>`;
+    });
+    else chunk.forEach((it, i) => {
       const y = f.top + i * rowH, tel = it.kind === 'tel';
       const sc = tel ? Math.min(.3, (rowH - 30) / 420) : Math.min(.56, (rowH - 36) / 215), vh = (tel ? 420 : 215) * sc, vy = y + (rowH - vh) / 2;
       const vis = tel ? simCard({ tel: it.tel, op: it.op, pfx: '0', hl: true }) : plate({ region: it.region || '01', num: it.num || '', ser: it.ser || '' });
