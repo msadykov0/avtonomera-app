@@ -156,6 +156,8 @@
   </div>
   <label class="f" for="handle" id="handleLabel">Номер телефона</label>
   <input class="t" id="handle" value="+996 557 090 000" inputmode="tel">
+  <label class="f" for="stamp">Штамп поверх картинки</label>
+  <select class="t" id="stamp"><option value="">Нет</option><option value="sold">«ПРОДАНО»</option><option value="reserved">«БРОНЬ»</option></select>
   <label class="chk"><input type="checkbox" id="nologo"> Без нашего логотипа (реклама у других)</label>
   <label class="chk"><input type="checkbox" id="tag" checked> Метка «✓ В наличии» на номере</label>
   <label class="chk"><input type="checkbox" id="crop"> Показать обрезку сетки профиля (3:4)</label>
@@ -292,8 +294,24 @@ const THEMES = {
 function compose(d, fmtKey, themeKey, opts = {}) {
   CUR_LOGO = d.nologo ? '' : d.kind === 'tel' ? brandLogo(d.bregion, d.brand) : LOGO;
   const lay = opts.layout || state.layout;
-  if (LAYOUTS[lay]) return LAYOUTS[lay](d, fmtKey, themeKey, opts);
-  return composeClassic(d, fmtKey, themeKey, opts);
+  const st = opts.stamp !== undefined ? opts.stamp : d.stamp;
+  if (st) opts = { ...opts, tag: false };
+  const c = LAYOUTS[lay] ? LAYOUTS[lay](d, fmtKey, themeKey, opts) : composeClassic(d, fmtKey, themeKey, opts);
+  return st && STAMPS[st] ? { ...c, svg: c.svg.replace(/<\/svg>\s*$/, stampSvg(STAMPS[st], c.W, c.H) + '</svg>') } : c;
+}
+// rubber stamp over the finished picture: "ПРОДАНО" / "БРОНЬ"
+const STAMPS = { sold: { text: 'ПРОДАНО', color: C.red, sub: '' }, reserved: { text: 'БРОНЬ', color: '#E8A400', sub: 'ЗАБРОНИРОВАН' } };
+function stampSvg(o, W, H) {
+  // transparent rubber stamp: the plate stays readable underneath
+  const cx = W / 2, cy = H * .8, cap = o.text.length > 5 ? 120 : 140, tw = measure(o.text, 'bold', cap, 8), pw = tw + 120, ph = cap + (o.sub ? 170 : 120);
+  const box = (sw, col, op) => `<rect x="${R(cx - pw / 2)}" y="${R(cy - ph / 2)}" width="${R(pw)}" height="${R(ph)}" rx="30" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${op}"/>`;
+  const word = (str, y, c, col, ls) => `<g stroke="#fff" stroke-width="${R(c * .09)}" stroke-linejoin="round" paint-order="stroke">${txt(str, 'bold', { x: cx, y, cap: c, anchor: 'middle', fill: col, ls })}</g>`;
+  return `<rect x="0" y="${R(H * .66)}" width="${W}" height="${R(H * .34)}" fill="#fff" opacity=".82"/>
+  <g transform="rotate(-8 ${cx} ${cy})" opacity=".94">
+    ${box(30, '#fff', .9)}${box(16, o.color, 1)}
+    ${word(o.text, cy + cap / 2 - (o.sub ? 24 : 0), cap, o.color, 8)}
+    ${o.sub ? word(o.sub, cy + cap / 2 + 50, 38, o.color, 10) : ''}
+  </g>`;
 }
 function composeClassic(d, fmtKey, themeKey, opts = {}) {
   const f = FORMATS[fmtKey], t = THEMES[themeKey], W = 1080, H = f.H, cx = W / 2, M = 110;
@@ -664,6 +682,7 @@ $('ser').addEventListener('input', e => { e.target.value = normSer(e.target.valu
 $('bregion').addEventListener('input', e => { e.target.value = normDig(e.target.value, 2); render(); });
 $('brand').addEventListener('input', render);
 ['nologo', 'l1', 'l2', 'price', 'handle', 'tag', 'crop', 'tel', 'op', 'hl'].forEach(id => $(id).addEventListener('input', render));
+$('stamp').addEventListener('change', render);
 
 // switching car plate <-> phone number
 const KIND_TEXT = { car: ['НОМЕР', 'В ПРОДАЖЕ'], tel: ['КРАСИВЫЙ НОМЕР', 'ТЕЛЕФОНА'] };
@@ -675,7 +694,7 @@ function onKind(prev) {
   $('batch').placeholder = state.kind === 'tel' ? 'Каждый номер с новой строки:\n+996 555 777 777\n+996 700 100 100\n+996 222 22 22 22' : 'Каждый номер с новой строки:\n01 777 AAA\n01 001 KGZ\n08 555 BBB';
 }
 
-const data = () => ({ pfx: state.pfx, brand: $('brand').value, bregion: $('bregion').value || '01', kind: state.kind, tel: $('tel').value, op: $('op').value, hl: $('hl').checked, region: $('region').value || '01', num: $('num').value || '000', ser: $('ser').value, l1: $('l1').value.toUpperCase(), l2: $('l2').value.toUpperCase(), price: $('price').value.toUpperCase(), handle: state.contact === 'none' ? '' : $('handle').value.toUpperCase(), contact: state.contact, nologo: $('nologo').checked });
+const data = () => ({ pfx: state.pfx, brand: $('brand').value, bregion: $('bregion').value || '01', kind: state.kind, tel: $('tel').value, op: $('op').value, hl: $('hl').checked, region: $('region').value || '01', num: $('num').value || '000', ser: $('ser').value, l1: $('l1').value.toUpperCase(), l2: $('l2').value.toUpperCase(), price: $('price').value.toUpperCase(), handle: state.contact === 'none' ? '' : $('handle').value.toUpperCase(), contact: state.contact, nologo: $('nologo').checked, stamp: $('stamp') ? $('stamp').value : '' });
 const fname = (d, suffix) => d.kind === 'tel' ? `avtonomera_tel_${parsePhone(d.tel).digits}_${suffix}` : `avtonomera_${d.region}-${d.num}-${d.ser || 'X'}_${suffix}`;
 
 let maxIH = 0, bigPrev = false;
@@ -772,6 +791,7 @@ function applyHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   const keys = [...p.keys()].sort((a, b) => (ORDER.includes(b) ? 1 : 0) - (ORDER.includes(a) ? 1 : 0));
   keys.forEach(k => { const v = p.get(k), el = $(k); if (!el) return;
+    if (el.tagName === 'SELECT') { el.value = v; return; }
     if (el.tagName === 'INPUT') { if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; el.dispatchEvent(new Event('input')); }
     else el.querySelectorAll('button').forEach(b => { if (b.dataset.v === v) b.click(); }); });
   render();

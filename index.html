@@ -86,6 +86,10 @@ input.in:focus,select.in:focus,textarea.in:focus{outline:2px solid var(--red);bo
 .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin-top:auto}
 .acts .btn{width:100%;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .acts .wide{grid-column:span 2}
+.btn.res{background:#4A3B10;color:var(--sun);border-color:#6B5617}
+.resinfo{background:rgba(255,199,44,.08);border:1px solid rgba(255,199,44,.25);border-radius:.6rem;padding:.45rem .6rem;font-size:.85rem;color:var(--sun);display:flex;flex-wrap:wrap;gap:.2rem .7rem}
+.resinfo.late{background:rgba(228,32,46,.1);border-color:rgba(228,32,46,.4);color:#FF9AA0}
+.card.reserved .stage{opacity:.75}
 .empty{border:1px dashed var(--line);border-radius:1rem;padding:2.2rem;text-align:center;color:var(--muted);grid-column:1/-1}
 .empty b{display:block;color:var(--text);font-size:1.15rem;margin-bottom:.4rem}
 /* finance */
@@ -299,6 +303,15 @@ label.chk input{width:1.1rem;height:1.1rem;accent-color:var(--red)}
   <div class="dacts"><button value="cancel" class="btn">Отмена</button><button value="ok" class="btn red">Сохранить цену</button></div>
 </form></dialog>
 
+<dialog id="dRes"><form method="dialog">
+  <h4>Бронь: <span id="rLabel"></span></h4>
+  <p class="hint">Номер уйдёт из «В продаже» и из рекламы всех номеров, пока не снимете бронь или не продадите.</p>
+  <div class="row"><div><label class="f" for="rName">Кто бронирует</label><input class="in" id="rName" placeholder="Имя"></div><div><label class="f" for="rPhone">Телефон</label><input class="in" id="rPhone" inputmode="tel" placeholder="0555 …"></div></div>
+  <div class="row"><div><label class="f" for="rDep">Задаток</label><input class="in money" id="rDep" inputmode="numeric" placeholder="0"></div><div><label class="f" for="rUntil">До какого числа</label><input class="in" id="rUntil" type="date"></div></div>
+  <label class="f" for="rNote">Заметка</label><input class="in" id="rNote">
+  <div class="dacts"><button value="cancel" class="btn">Отмена</button><button value="off" class="btn ghost" id="rOff">Снять бронь</button><button value="ok" class="btn red">Забронировать</button></div>
+</form></dialog>
+
 <dialog id="dSell"><form method="dialog">
   <h4>Продажа: <span id="sLabel"></span></h4>
   <div class="row"><div><label class="f">Продал за</label><input class="in money" id="sVal" inputmode="numeric" style="font-size:1.5rem;font-weight:700"></div><div><label class="f">Дата</label><input class="in" id="sDate" type="date"></div></div>
@@ -490,12 +503,12 @@ document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e
 let lastShown = [];
 const currentList = () => lastShown;
 function renderStock() {
-  const all = items(), act = all.filter(i => i.status !== 'sold');
+  const all = items(), act = all.filter(i => i.status !== 'sold'), nRes = act.filter(i => i.status === 'reserved').length;
   const costAct = act.reduce((a, i) => a + costOf(i), 0), priceAct = act.reduce((a, i) => a + num(i.price), 0);
   const withPrice = act.filter(i => num(i.price));
   const pot = withPrice.reduce((a, i) => a + num(i.price) - costOf(i), 0);
   $('stockKpis').innerHTML = `
-    <div class="kpi"><small>В продаже</small><b>${act.length} <span>шт</span></b></div>
+    <div class="kpi"><small>В продаже</small><b>${act.length - nRes} <span>шт${nRes ? ' · бронь ' + nRes : ''}</span></b></div>
     <div class="kpi"><small>Вложено в эти номера</small><b>${money(costAct)}</b></div>
     <div class="kpi"><small>По цене продажи</small><b class="y">${money(priceAct)}</b></div>
     <div class="kpi"><small>Возможная прибыль</small><b class="${pot >= 0 ? 'pos' : 'neg'}">${signed(pot)}</b></div>`;
@@ -513,17 +526,19 @@ function renderStock() {
     const prof = sold ? num(i.soldPrice) - c : p - c;
     const chip = sold ? '<span class="chip sold">ПРОДАН</span>' : i.status === 'reserved' ? '<span class="chip reserved">БРОНЬ</span>' : '<span class="chip">В НАЛИЧИИ</span>';
     const head = sold ? `<div class="price"><b>${money(num(i.soldPrice))}</b><span>продан ${esc(i.soldDate || '')}</span></div>` : `<div class="price"><b>${p ? money(p) : '<span style="font-size:18px;color:var(--muted)">цена не указана</span>'}</b></div>`;
-    return `<article class="card ${sold ? 'sold' : ''}" data-id="${esc(i.id)}">${chip}
-      <div class="stage">${plateHTML(i)}</div>${head}
+    const rv = i.status === 'reserved' && i.reserve, late = rv && rv.until && rv.until < today();
+    const resInfo = rv ? `<div class="resinfo ${late ? 'late' : ''}"><b>${esc(rv.name || 'Бронь')}</b>${rv.phone ? `<span>${esc(rv.phone)}</span>` : ''}${rv.until ? `<span>${late ? 'бронь истекла ' : 'до '}${esc(rv.until.split('-').reverse().slice(0, 2).join('.'))}</span>` : ''}${num(rv.deposit) ? `<span>задаток ${money(num(rv.deposit))}</span>` : ''}</div>` : '';
+    return `<article class="card ${sold ? 'sold' : ''} ${i.status === 'reserved' ? 'reserved' : ''}" data-id="${esc(i.id)}">${chip}
+      <div class="stage">${plateHTML(i)}</div>${head}${resInfo}
       <div class="meta"><span>купил ${c ? money(c) : '—'}</span>${d != null && !sold ? `<span>${d} дн. на складе</span>` : ''}${(sold || p) && c ? `<span class="${prof >= 0 ? 'pos' : 'neg'}">${sold ? 'прибыль' : 'маржа'} ${signed(prof)}</span>` : ''}${i.note ? `<span>${esc(i.note)}</span>` : ''}</div>
-      <div class="acts">${sold ? '' : `<button class="btn sm white" data-a="price">Цена</button><button class="btn sm red" data-a="sell">Продал</button>`}
+      <div class="acts">${sold ? '' : `<button class="btn sm white" data-a="price">Цена</button><button class="btn sm red" data-a="sell">Продал</button><button class="btn sm ${i.status === 'reserved' ? 'res' : ''}" data-a="res">${i.status === 'reserved' ? 'В брони' : 'Бронь'}</button>`}
         <button class="btn sm" data-a="post" title="Картинка для Instagram с вашим логотипом">Пост</button><button class="btn sm wide" data-a="ad" title="Картинка без нашего логотипа и контакта — для других продавцов">Реклама без лого</button><button class="btn sm ghost" data-a="edit">Изменить</button></div></article>`;
   }).join('');
 }
 $('list').onclick = e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const it = S.items[b.closest('.card').dataset.id]; if (!it) return;
-  ({ price: openPrice, sell: openSell, edit: openItem, post: i => openStudio(i, false), ad: i => openStudio(i, true) })[b.dataset.a](it);
+  ({ price: openPrice, sell: openSell, res: openRes, edit: openItem, post: i => openStudio(i, false), ad: i => openStudio(i, true) })[b.dataset.a](it);
 };
 
 // money inputs: show 25 000 while typing
@@ -587,9 +602,26 @@ $('dPrice').addEventListener('close', () => {
   put('items', { ...pricing, price: p, prices: [...(pricing.prices || []), { date: today(), price: p }] }); toast('Новая цена: ' + fmt(p));
 });
 
+// ---- reservation dialog
+let reserving = null;
+function openRes(it) {
+  reserving = it; const rv = it.status === 'reserved' && it.reserve || {};
+  $('rLabel').textContent = label(it); $('rName').value = rv.name || ''; $('rPhone').value = rv.phone || '';
+  $('rDep').value = num(rv.deposit) ? fmt(rv.deposit) : ''; $('rUntil').value = rv.until || ''; $('rNote').value = rv.note || '';
+  $('rOff').hidden = it.status !== 'reserved'; $('dRes').showModal();
+}
+$('dRes').addEventListener('close', () => {
+  const v = $('dRes').returnValue, it = reserving; if (!it) return;
+  if (v === 'off') { const { reserve, ...rest } = it; put('items', { ...rest, status: 'stock' }); toast('Бронь снята — номер снова в продаже'); }
+  if (v === 'ok') {
+    put('items', { ...it, status: 'reserved', reserve: { name: $('rName').value.trim(), phone: $('rPhone').value.trim(), deposit: num($('rDep').value), until: $('rUntil').value, note: $('rNote').value.trim(), date: today() } });
+    toast('Забронирован. Смотрите во вкладке «Бронь»');
+  }
+});
+
 // ---- sell dialog
 let selling = null;
-function openSell(it) { selling = it; $('sLabel').textContent = label(it); $('sVal').value = num(it.price) ? fmt(it.price) : ''; $('sDate').value = today(); $('sBuyer').value = ''; calcSell(); $('dSell').showModal(); }
+function openSell(it) { selling = it; $('sLabel').textContent = label(it); $('sVal').value = num(it.price) ? fmt(it.price) : ''; $('sDate').value = today(); $('sBuyer').value = it.reserve && it.status === 'reserved' ? [it.reserve.name, it.reserve.phone].filter(Boolean).join(', ') + (num(it.reserve.deposit) ? ' (задаток ' + fmt(it.reserve.deposit) + ')' : '') : ''; calcSell(); $('dSell').showModal(); }
 function calcSell() { const p = num($('sVal').value), c = costOf(selling || {}); $('sCalc').innerHTML = `<span>Себестоимость ${money(c)}</span><span>Прибыль <b class="${p - c >= 0 ? 'pos' : 'neg'}">${signed(p - c)}</b></span>`; }
 $('sVal').addEventListener('input', calcSell);
 $('dSell').addEventListener('close', () => {
@@ -656,6 +688,8 @@ function openStudio(it, noLogo, autosave) {
     if (it.kind === 'tel') { p.set('tel', phoneParts(it.tel).code + ' ' + phoneParts(it.tel).tail); if (it.op) p.set('op', it.op); }
     else { p.set('region', it.region || '01'); p.set('num', it.num || ''); p.set('ser', it.ser || ''); }
     p.set('price', num(it.price) ? `ЦЕНА: ${fmt(it.price)} ${cur().toUpperCase()}` : (noLogo ? 'ЦЕНА ПО ЗАПРОСУ' : 'ЦЕНА — В WHATSAPP'));
+    p.set('stamp', it.status === 'sold' ? 'sold' : it.status === 'reserved' ? 'reserved' : '');
+    if (it.status === 'sold') p.set('l2', it.kind === 'tel' ? 'ПРОДАН' : 'ПРОДАН'); else if (it.status === 'reserved') p.set('l2', 'В БРОНИ');
     p.set('nologo', noLogo ? '1' : '0'); p.set('contact', noLogo ? 'none' : 'whatsapp');
     if (noLogo) p.set('layout', 'minimal');
     if (autosave) p.set('autosave', '1');
