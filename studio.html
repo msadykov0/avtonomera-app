@@ -556,9 +556,11 @@ function plateOnly(d) {
 
 // ---------- price list: many numbers on one picture, no logo, no contact ----------
 // items: [{ kind, region, num, ser, tel, op, price }]; returns pages [{ svg, W, H }]
-const LIST_FMT = { post: { H: 1350, rows: 6, top: 300 }, square: { H: 1080, rows: 5, top: 250 }, story: { H: 1920, rows: 9, top: 400 } };
+const LIST_FMT = { post: { H: 1350, rows: 6, max: 10, top: 300 }, square: { H: 1080, rows: 5, max: 8, top: 250 }, story: { H: 1920, rows: 9, max: 15, top: 400 } };
 function composeList(items, fmtKey = 'post', themeKey = 'light', opts = {}) {
-  const f = LIST_FMT[fmtKey] || LIST_FMT.post, t = THEMES[themeKey] || THEMES.light, W = 1080, H = f.H, M = 70;
+  const f0 = LIST_FMT[fmtKey] || LIST_FMT.post, t = THEMES[themeKey] || THEMES.light, W = 1080, H = f0.H, M = 70;
+  // fit everything on one picture when it is still readable, else pages of f.max
+  const f = { ...f0, rows: items.length <= f0.rows ? f0.rows : Math.min(f0.max, items.length) };
   const rowH = Math.min(165, (H - f.top - 110) / f.rows), pages = [];
   const hasCar = items.some(i => i.kind !== 'tel'), hasTel = items.some(i => i.kind === 'tel');
   const sub = hasCar && hasTel ? 'АВТОНОМЕРА  ·  НОМЕРА ТЕЛЕФОНОВ' : hasTel ? 'КРАСИВЫЕ НОМЕРА ТЕЛЕФОНОВ' : 'КРАСИВЫЕ АВТОНОМЕРА KG';
@@ -587,7 +589,11 @@ function composeList(items, fmtKey = 'post', themeKey = 'light', opts = {}) {
       s += txt(price, 'bold', { x: W - M, y: y + rowH / 2 + (small ? 14 : 20), cap: small ? 30 : 46, anchor: 'end', fill: t.text, ls: 1, maxW: W - 2 * M - 1000 * sc - 40 });
       if (i < chunk.length - 1) s += `<line x1="${M}" y1="${R(y + rowH)}" x2="${W - M}" y2="${R(y + rowH)}" stroke="${t.text}" stroke-width="2" opacity=".12"/>`;
     });
-    if (opts.footer) s += txt(opts.footer.toUpperCase(), 'bold', { x: W / 2, y: H - 60, cap: 34, anchor: 'middle', fill: t.text, ls: 3, maxW: W - 2 * M });
+    if (opts.logo) {
+      const lw = 300, ls = lw / 1000, ly = H - 98;
+      s += `<g transform="translate(${R(M - 20 * ls)} ${R(ly - 20 * ls)}) scale(${ls.toFixed(4)})">${LOGO}</g>`;
+      if (opts.footer) s += txt(opts.footer.toUpperCase(), 'bold', { x: W - M, y: ly + 215 * ls / 2 + 15, cap: 38, anchor: 'end', fill: t.text, ls: 2, maxW: W - 2 * M - lw - 40 });
+    } else if (opts.footer) s += txt(opts.footer.toUpperCase(), 'bold', { x: W / 2, y: H - 60, cap: 34, anchor: 'middle', fill: t.text, ls: 3, maxW: W - 2 * M });
     pages.push({ svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`, W, H });
   }
   return pages;

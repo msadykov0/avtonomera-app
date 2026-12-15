@@ -206,7 +206,7 @@ label.chk input{width:1.1rem;height:1.1rem;accent-color:var(--red)}
       <div class="seg" id="fKind"><button data-v="all" class="on">Все</button><button data-v="car">Автономера</button><button data-v="tel">Телефоны</button></div>
       <div class="seg" id="fStatus"><button data-v="active" class="on">В продаже</button><button data-v="reserved">Бронь</button><button data-v="sold">Проданы</button><button data-v="all">Все</button></div>
       <select class="in" id="sort"><option value="new">Сначала новые</option><option value="price-desc">Цена ↓</option><option value="price-asc">Цена ↑</option><option value="old">Дольше всех на складе</option></select>
-      <button class="btn white" id="bulkBtn" title="Картинки всех номеров без нашего логотипа и контакта — для других продавцов">Реклама всех без лого</button>
+      <button class="btn white" id="bulkBtn" title="Все номера на одной картинке (прайс) — с нашим логотипом или без">Реклама всех номеров</button>
       <button class="btn red" id="addBtn">+ Добавить номер</button>
     </div>
     <div class="grid" id="list"></div>
@@ -328,13 +328,15 @@ label.chk input{width:1.1rem;height:1.1rem;accent-color:var(--red)}
 </form></dialog>
 
 <dialog id="dBulk" class="wide"><form method="dialog">
-  <h4>Реклама всех номеров без логотипа</h4>
-  <p class="hint">Картинки без нашего логотипа и без контакта — чтобы другие продавцы могли выставлять ваши номера у себя.</p>
+  <h4>Реклама всех номеров</h4>
+  <p class="hint" id="bHead"></p>
   <div class="bgrid">
     <div>
       <label class="f">Что сделать</label>
-      <div class="seg" id="bMode"><button type="button" data-v="list" class="on">Прайс-лист</button><button type="button" data-v="each">Картинка на каждый номер</button></div>
+      <div class="seg" id="bMode"><button type="button" data-v="list" class="on">Прайс-лист</button><button type="button" data-v="each">По одной на номер</button></div>
       <p class="hint" id="bModeHint"></p>
+      <label class="f">Логотип</label>
+      <div class="seg" id="bBrand"><button type="button" data-v="our" class="on">С нашим лого</button><button type="button" data-v="none">Без лого</button></div>
       <label class="f">Какие номера</label>
       <div class="seg" id="bWhich"><button type="button" data-v="all" class="on">Все в наличии</button><button type="button" data-v="shown">Как в фильтре</button></div>
       <label class="f">Формат</label>
@@ -343,7 +345,7 @@ label.chk input{width:1.1rem;height:1.1rem;accent-color:var(--red)}
       <div class="seg" id="bTheme"><button type="button" data-v="light" class="on">Светлый</button><button type="button" data-v="dark">Графит</button><button type="button" data-v="red">Красный</button></div>
       <div id="bLayoutRow" hidden><label class="f" for="bLayout">Дизайн</label><select class="in" id="bLayout"><option value="minimal">Минимал</option><option value="classic">Классика</option><option value="premium">Премиум</option><option value="poster">Постер</option><option value="road">Дорога</option><option value="split">Сплит</option></select></div>
       <label class="chk"><input type="checkbox" id="bPrice" checked> Показывать цены</label>
-      <div id="bFooterRow"><label class="f" for="bFooter">Подпись внизу (необязательно)</label><input class="in" id="bFooter" placeholder="например: ЗВОНИТЕ +996 …" maxlength="40"></div>
+      <div id="bFooterRow"><label class="f" for="bFooter" id="bFooterL">Подпись внизу (необязательно)</label><input class="in" id="bFooter" placeholder="например: ЗВОНИТЕ +996 …" maxlength="40"></div>
     </div>
     <div class="bprev"><img id="bPrev" alt="Предпросмотр"><small id="bInfo"></small></div>
   </div>
@@ -736,21 +738,25 @@ async function bulkRender(previewOnly) {
   const W = await studioWin(), list = bulkItems(), fmtK = bulkVal('bFmt'), th = bulkVal('bTheme'), mode = bulkVal('bMode');
   if (!list.length) return { W, out: [], n: 0 };
   if (mode === 'list') {
-    const pages = W.composeList(list.map(i => toStudio(i, false)), fmtK, th, { footer: $('bFooter').value.trim() });
+    const our = bulkVal('bBrand') === 'our';
+    const pages = W.composeList(list.map(i => toStudio(i, false)), fmtK, th, { footer: $('bFooter').value.trim() || (our ? ST().handle : ''), logo: our });
     return { W, n: pages.length, out: pages.map((p, k) => ({ ...p, name: `avtonomera_prais_${today()}_${k + 1}.png` })) };
   }
   const base = W.data(), lay = $('bLayout').value;
   const out = (previewOnly ? list.slice(0, 1) : list).map(it => {
-    const d = { ...base, ...toStudio(it, true), pfx: '0', hl: true, nologo: true, contact: 'none', handle: '' };
+    const our = bulkVal('bBrand') === 'our';
+    const d = { ...base, ...toStudio(it, true), pfx: '0', hl: true, nologo: !our, contact: our ? 'whatsapp' : 'none', handle: our ? String(ST().handle || '').toUpperCase() : '' };
     const c = W.compose(d, fmtK, th, { layout: lay, tag: true });
     return { ...c, name: W.fname(d, `reklama_${fmtK}.png`) };
   });
   return { W, n: list.length, out };
 }
 async function bulkPreview() {
-  const mode = bulkVal('bMode'); $('bLayoutRow').hidden = mode !== 'each'; $('bFooterRow').hidden = mode !== 'list';
+  const mode = bulkVal('bMode'), our = bulkVal('bBrand') === 'our'; $('bLayoutRow').hidden = mode !== 'each'; $('bFooterRow').hidden = mode !== 'list';
+  $('bHead').textContent = our ? 'Все номера с вашим логотипом AVTONOMERA.KG и контактом — для вашего Instagram и статуса.' : 'Без нашего логотипа и контакта — чтобы другие продавцы могли выставлять ваши номера у себя.';
+  $('bFooterL').textContent = our ? 'Контакт внизу (по умолчанию ваш номер)' : 'Подпись внизу (необязательно)'; $('bFooter').placeholder = our ? ST().handle : 'например: ЗВОНИТЕ +996 …';
   const n = bulkItems().length;
-  $('bModeHint').textContent = mode === 'list' ? 'Все номера с ценами на одной картинке. Если номеров много — несколько страниц.' : 'Отдельная картинка для каждого номера — удобно выкладывать каруселью.';
+  $('bModeHint').textContent = mode === 'list' ? 'Все номера с ценами на одной картинке (до 10 шт.; если больше — несколько страниц).' : 'Отдельная картинка для каждого номера — удобно выкладывать каруселью.';
   if (!n) { $('bPrev').removeAttribute('src'); $('bInfo').textContent = 'Нет номеров в наличии'; $('bGo').disabled = true; return; }
   $('bGo').disabled = false;
   const r = await bulkRender(true), first = r.out[0];
@@ -758,7 +764,7 @@ async function bulkPreview() {
   $('bInfo').textContent = mode === 'list' ? `${n} номеров · ${r.n} ${r.n === 1 ? 'картинка' : 'картинки'}` : `${n} картинок · пример первой`;
 }
 $('bulkBtn').onclick = () => { $('dBulk').showModal(); $('bInfo').textContent = 'Готовлю предпросмотр…'; bulkPreview().catch(e => { $('bInfo').textContent = 'Ошибка: ' + (e.message || e); }); };
-['bMode', 'bWhich', 'bFmt', 'bTheme'].forEach(id => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); bulkPreview(); }));
+['bMode', 'bBrand', 'bWhich', 'bFmt', 'bTheme'].forEach(id => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); bulkPreview(); }));
 ['bLayout', 'bPrice', 'bFooter'].forEach(id => $(id).addEventListener(id === 'bFooter' ? 'input' : 'change', bulkPreview));
 $('bGo').onclick = async () => {
   const go = $('bGo'); go.disabled = true;
