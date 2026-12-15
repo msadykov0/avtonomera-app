@@ -684,11 +684,11 @@ addEventListener('message', e => {
 // the studio lives in the iframe (same origin): we call its drawing and saving functions directly
 function studioWin() {
   const f = $('studioFrame');
-  return new Promise(res => {
+  return new Promise((res, rej) => {
     const ready = () => { try { return f.contentWindow && f.contentWindow.composeList && f.contentWindow.toPng ? f.contentWindow : null; } catch (e) { return null; } };
     if (ready()) return res(ready());
     if (f.src === 'about:blank' || !/studio\.html/.test(f.src)) openStudio(null);
-    const t = setInterval(() => { const w = ready(); if (w) { clearInterval(t); res(w); } }, 150);
+    const t0 = Date.now(), t = setInterval(() => { const w = ready(); if (w) { clearInterval(t); res(w); } else if (Date.now() - t0 > 15000) { clearInterval(t); rej(new Error('студия не загрузилась — обновите приложение')); } }, 150);
   });
 }
 const bulkVal = id => document.querySelector('#' + id + ' button.on').dataset.v;
@@ -723,7 +723,7 @@ async function bulkPreview() {
   $('bPrev').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(first.svg);
   $('bInfo').textContent = mode === 'list' ? `${n} номеров · ${r.n} ${r.n === 1 ? 'картинка' : 'картинки'}` : `${n} картинок · пример первой`;
 }
-$('bulkBtn').onclick = () => { $('dBulk').showModal(); bulkPreview(); };
+$('bulkBtn').onclick = () => { $('dBulk').showModal(); $('bInfo').textContent = 'Готовлю предпросмотр…'; bulkPreview().catch(e => { $('bInfo').textContent = 'Ошибка: ' + (e.message || e); }); };
 ['bMode', 'bWhich', 'bFmt', 'bTheme'].forEach(id => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); bulkPreview(); }));
 ['bLayout', 'bPrice', 'bFooter'].forEach(id => $(id).addEventListener(id === 'bFooter' ? 'input' : 'change', bulkPreview));
 $('bGo').onclick = async () => {
