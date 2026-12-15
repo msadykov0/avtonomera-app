@@ -560,7 +560,7 @@ const LIST_FMT = { post: { H: 1350, rows: 6, max: 10, top: 300 }, square: { H: 1
 function composeList(items, fmtKey = 'post', themeKey = 'light', opts = {}) {
   const f0 = LIST_FMT[fmtKey] || LIST_FMT.post, t = THEMES[themeKey] || THEMES.light, W = 1080, H = f0.H, M = 70;
   // fit everything on one picture when it is still readable, else pages of f.max
-  const f = { ...f0, rows: items.length <= f0.rows ? f0.rows : Math.min(f0.max, items.length) };
+  const f = { ...f0, rows: items.length <= f0.rows ? f0.rows : Math.ceil(items.length / Math.ceil(items.length / f0.max)) };
   const rowH = Math.min(165, (H - f.top - 110) / f.rows), pages = [];
   const hasCar = items.some(i => i.kind !== 'tel'), hasTel = items.some(i => i.kind === 'tel');
   const sub = hasCar && hasTel ? 'АВТОНОМЕРА  ·  НОМЕРА ТЕЛЕФОНОВ' : hasTel ? 'КРАСИВЫЕ НОМЕРА ТЕЛЕФОНОВ' : 'КРАСИВЫЕ АВТОНОМЕРА KG';

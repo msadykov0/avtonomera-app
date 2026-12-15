@@ -365,6 +365,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + Strin
 const num = v => Number(String(v ?? '').replace(/[^\d-]/g, '')) || 0;
 const fmt = n => (Math.round(n) || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
 const isHttp = location.protocol.startsWith('http');
+const STUDIO_V = 'mxp2dx07';   // bump on studio changes so browsers don't keep an old cached studio
 const isPcHost = isHttp && ['localhost', '127.0.0.1'].includes(location.hostname);
 const QS = new URLSearchParams(location.search);
 const TGD = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || '';   // Telegram Mini App sign-in data
@@ -697,7 +698,7 @@ function openStudio(it, noLogo, autosave) {
     if (autosave) p.set('autosave', '1');
   }
   if (inTg) p.set('scale', '2');
-  const f = $('studioFrame'), base = 'studio.html';
+  const f = $('studioFrame'), base = 'studio.html' + (isHttp ? '?v=' + STUDIO_V : '');
   f.src = base + '#' + p.toString() + '&t=' + Date.now();
   if (it) { show('studio'); toast(noLogo ? 'Реклама без нашего логотипа и контакта' : 'Открыто в студии'); }
 }
